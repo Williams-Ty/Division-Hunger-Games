@@ -1,401 +1,454 @@
 
-
 <!DOCTYPE html>
-
 <html lang="en">
-
 <head>
-
 <meta charset="UTF-8">
-
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>Division Hunger Games</title>
-
 <style>
-
 * { box-sizing: border-box; }
-
 body {
-
   margin: 0;
-
   background: #0b0b0d;
-
   color: #eee;
-
   font-family: Arial, sans-serif;
-
 }
-
 header {
-
   text-align: center;
-
   padding: 45px 15px 30px;
-
-  background: radial-gradient(ellipse at top, #392b15, #0b0b0d 75%);
-
+  background: radial-gradient(ellipse at top,#392b15,#0b0b0d 75%);
 }
-
 .emblem {
-
   font-size: 65px;
-
   color: #d4af37;
-
 }
-
 h1 {
-
   color: #d4af37;
-
   font-family: Georgia, serif;
-
   font-size: 36px;
-
   letter-spacing: 3px;
-
-  margin: 15px 0;
-
 }
-
-.subtitle {
-
-  letter-spacing: 5px;
-
-  font-size: 14px;
-
-}
-
-.motto {
-
-  color: #aaa;
-
-  font-style: italic;
-
-  font-family: Georgia, serif;
-
-}
-
+.subtitle { letter-spacing: 5px; }
+.motto { color: #aaa; font-style: italic; }
 main {
-
   max-width: 650px;
-
   margin: auto;
-
   padding: 20px;
-
 }
-
-.status {
-
+.status, .panel {
   border: 1px solid #65532c;
-
-  padding: 20px;
-
-  text-align: center;
-
   border-radius: 8px;
-
-  margin-bottom: 25px;
-
-  background: #141414;
-
-}
-
-.status strong {
-
-  color: #d4af37;
-
-  letter-spacing: 2px;
-
-}
-
-.stats {
-
-  display: flex;
-
-  justify-content: space-around;
-
-  margin: 20px 0;
-
-}
-
-.number {
-
-  font-size: 30px;
-
-  color: #d4af37;
-
-  font-weight: bold;
-
-}
-
-small { color: #aaa; }
-
-button {
-
-  display: block;
-
-  width: 100%;
-
-  padding: 19px;
-
-  margin: 12px 0;
-
-  background: linear-gradient(120deg, #201c13, #121212);
-
-  border: 1px solid #806a36;
-
-  border-radius: 7px;
-
-  color: #d4af37;
-
-  font-size: 14px;
-
-  font-weight: bold;
-
-  letter-spacing: 2px;
-
-  text-align: left;
-
-  cursor: pointer;
-
-}
-
-button:hover {
-
-  background: #332919;
-
-}
-
-.panel {
-
-  display: none;
-
-  padding: 20px;
-
-  border: 1px solid #65532c;
-
-  border-radius: 8px;
-
   background: #151515;
-
-  line-height: 1.7;
-
+  padding: 20px;
+  margin-bottom: 20px;
 }
-
-h2 {
-
+.status { text-align: center; }
+.stats {
+  display: flex;
+  justify-content: space-around;
+  margin: 20px 0;
+}
+.number {
   color: #d4af37;
-
-  font-family: Georgia, serif;
-
+  font-size: 30px;
+  font-weight: bold;
 }
-
-footer {
-
+small { color: #aaa; }
+h2,h3,strong { color: #d4af37; }
+button {
+  width: 100%;
+  padding: 18px;
+  margin: 10px 0;
+  background: linear-gradient(120deg,#201c13,#121212);
+  border: 1px solid #806a36;
+  border-radius: 7px;
+  color: #d4af37;
+  font-size: 14px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+button:disabled { opacity: .4; cursor: not-allowed; }
+.panel { display: none; }
+label {
+  display: block;
+  margin-top: 18px;
+  margin-bottom: 8px;
+}
+input,select {
+  width: 100%;
+  padding: 12px;
+  background: #222;
+  color: #eee;
+  border: 1px solid #65532c;
+  border-radius: 6px;
+  font-size: 16px;
+}
+input[type=range] {
+  padding: 0;
+  accent-color: #d4af37;
+}
+input[type=checkbox] {
+  width: auto;
+  accent-color: #d4af37;
+}
+.attribute {
+  padding: 10px 0;
+  border-bottom: 1px solid #333;
+}
+.value {
+  float: right;
+  color: #d4af37;
+  font-weight: bold;
+}
+.budget {
+  position: sticky;
+  top: 0;
+  background: #1d1a12;
+  border: 1px solid #806a36;
+  padding: 15px;
+  border-radius: 6px;
+  z-index: 5;
   text-align: center;
-
-  padding: 30px 15px;
-
-  color: #777;
-
-  font-size: 11px;
-
-  letter-spacing: 2px;
-
 }
-
+.track {
+  height: 8px;
+  background: #333;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-top: 10px;
+}
+#bar {
+  height: 100%;
+  background: #d4af37;
+}
+.description {
+  color: #aaa;
+  font-size: 13px;
+  line-height: 1.5;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  font-family: Arial,sans-serif;
+}
+footer {
+  text-align: center;
+  color: #777;
+  padding: 30px;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
 </style>
-
 </head>
-
 <body>
-
 <header>
-
   <small>THE CAPITOL PRESENTS</small>
-
   <div class="emblem">&#10022;</div>
-
   <h1>THE HUNGER GAMES</h1>
-
   <div class="subtitle">DIVISION EDITION</div>
-
   <p class="motto">May the odds be ever in your favor.</p>
-
 </header>
 
 <main>
-
-  <div class="status">
-
-    <small>OFFICIAL GAMES STATUS</small>
-
-    <p><strong>PRE-GAMES</strong></p>
-
-    <div class="stats">
-
-      <div>
-
-        <div class="number">0</div>
-
-        <small>TRIBUTES</small>
-
-      </div>
-
-      <div>
-
-        <div class="number">0</div>
-
-        <small>ELIMINATED</small>
-
-      </div>
-
-      <div>
-
-        <div class="number">0</div>
-
-        <small>SURVIVORS</small>
-
-      </div>
-
-    </div>
-
+<div class="status">
+  <small>OFFICIAL GAMES STATUS</small>
+  <p><strong>PRE-GAMES</strong></p>
+  <div class="stats">
+    <div><div class="number">0</div><small>TRIBUTES</small></div>
+    <div><div class="number">0</div><small>ELIMINATED</small></div>
+    <div><div class="number">0</div><small>SURVIVORS</small></div>
   </div>
+</div>
 
-  <button onclick="show('register')">
+<button onclick="show('register')">REGISTER YOUR TRIBUTE</button>
+<button onclick="show('roster')">TRIBUTE ROSTER</button>
+<button onclick="show('arena')">ENTER THE ARENA</button>
+<button onclick="show('leaderboard')">LEADERBOARD</button>
+<button onclick="show('fallen')">FALLEN TRIBUTES</button>
+<button onclick="show('rules')">RULES &amp; ATTRIBUTES</button>
 
-    &#9873; REGISTER YOUR TRIBUTE
+<section id="register" class="panel">
+<h2>Create Your Tribute</h2>
+<p class="description">
+Build your fictional competitor. All tributes receive the same base attribute budget.
+</p>
 
-  </button>
+<form id="builder">
+<h3>01 — Identity</h3>
+<label for="name">Tribute Name</label>
+<input id="name" maxlength="40" required placeholder="Enter fictional name">
 
-  <button onclick="show('roster')">
+<label for="district">District</label>
+<select id="district" required></select>
 
-    &#9823; TRIBUTE ROSTER
+<label for="height">Character Height</label>
+<select id="height">
+<option>Under 5'4"</option>
+<option>5'4" - 5'7"</option>
+<option selected>5'8" - 5'11"</option>
+<option>6'0" - 6'3"</option>
+<option>6'4" and above</option>
+</select>
 
-  </button>
+<h3>02 — Attributes</h3>
+<p class="description">
+Distribute exactly 100 points. Each attribute must be between 5 and 20.
+</p>
+<div class="budget">
+<strong id="points">100 / 100</strong>
+<p id="remaining"></p>
+<div class="track"><div id="bar"></div></div>
+</div>
+<div id="attributes"></div>
+<button type="button" onclick="resetStats()">RESET ATTRIBUTES</button>
 
-  <button onclick="show('arena')">
+<h3>03 — Weapon Selection</h3>
+<label for="weapon">Preferred fictional weapon</label>
+<select id="weapon">
+<option>Sword</option>
+<option>Spear</option>
+<option>Bow</option>
+<option>Daggers</option>
+<option>Axe</option>
+<option>Mace</option>
+<option>Staff</option>
+<option>Crossbow</option>
+<option>Hammer</option>
+<option>Trident</option>
+<option>Unarmed</option>
+</select>
 
-    &#9876; ENTER THE ARENA
+<h3>04 — Equipment</h3>
+<label for="equipment">Choose one item</label>
+<select id="equipment">
+<option>Bola</option>
+<option>Smoke Bomb</option>
+<option>Round Steel Shield</option>
+<option>Bear Trap</option>
+</select>
 
-  </button>
+<h3>05 — Personality</h3>
+<label for="positive1">First positive trait</label>
+<select id="positive1"></select>
+<label for="positive2">Second positive trait</label>
+<select id="positive2"></select>
+<label for="negative">Negative trait</label>
+<select id="negative">
+<option>Reckless</option>
+<option>Overconfident</option>
+<option>Impulsive</option>
+<option>Distrustful</option>
+<option>Stubborn</option>
+<option>Indecisive</option>
+<option>Short-tempered</option>
+<option>Greedy</option>
+</select>
 
-  <button onclick="show('leaderboard')">
+<h3>06 — Strategy</h3>
+<label for="strategy">Preferred playstyle</label>
+<select id="strategy">
+<option>Balanced</option>
+<option>Aggressive</option>
+<option>Defensive</option>
+<option>Stealthy</option>
+<option>Alliance-focused</option>
+<option>Survival-focused</option>
+</select>
 
-    &#9733; LEADERBOARD
+<label>
+<input type="checkbox" id="consent" required>
+I am voluntarily creating a fictional character.
+</label>
 
-  </button>
+<button id="reviewButton" type="submit">
+REVIEW CHARACTER
+</button>
+<p id="error" role="alert"></p>
+</form>
 
-  <button onclick="show('fallen')">
+<div id="review" hidden>
+<h2>Tribute Profile</h2>
+<pre id="summary"></pre>
+<button onclick="copyBuild()">COPY CHARACTER PROFILE</button>
+<button onclick="editBuild()">EDIT CHARACTER</button>
+<button disabled>SUBMIT — COMING SOON</button>
+<p class="description">
+Registration is currently in testing.
+Online submissions are not enabled yet.
+</p>
+<p id="copyStatus" role="status"></p>
+</div>
+</section>
 
-    &#9760; FALLEN TRIBUTES
+<section id="roster" class="panel">
+<h2>Tribute Roster</h2>
+<p>No tributes have been announced.</p>
+</section>
 
-  </button>
+<section id="arena" class="panel">
+<h2>The Arena</h2>
+<p>The Games have not yet begun.</p>
+</section>
 
-  <button onclick="show('rules')">
+<section id="leaderboard" class="panel">
+<h2>Leaderboard</h2>
+<p>Rankings will appear once the Games begin.</p>
+</section>
 
-    &#9776; RULES &amp; ATTRIBUTES
+<section id="fallen" class="panel">
+<h2>Fallen Tributes</h2>
+<p>No eliminations have been recorded.</p>
+</section>
 
-  </button>
-
-  <section id="register" class="panel">
-
-    <h2>Tribute Registration</h2>
-
-    <p>Registration opens soon. Prepare your character for the Games.</p>
-
-  </section>
-
-  <section id="roster" class="panel">
-
-    <h2>Tribute Roster</h2>
-
-    <p>No tributes have been announced.</p>
-
-  </section>
-
-  <section id="arena" class="panel">
-
-    <h2>The Arena</h2>
-
-    <p>The Games have not yet begun. Return here for official episodes.</p>
-
-  </section>
-
-  <section id="leaderboard" class="panel">
-
-    <h2>Leaderboard</h2>
-
-    <p>Rankings will appear once the Games begin.</p>
-
-  </section>
-
-  <section id="fallen" class="panel">
-
-    <h2>Fallen Tributes</h2>
-
-    <p>No eliminations have been recorded.</p>
-
-  </section>
-
-  <section id="rules" class="panel">
-
-    <h2>Rules of the Games</h2>
-
-    <p>Each fictional tribute receives 100 attribute points.</p>
-
-    <p>Character attributes, equipment, personality, decisions and chance influence the simulation.</p>
-
-    <p>Alliances may form or dissolve throughout the Games.</p>
-
-    <p>Eliminations are permanent within the simulation.</p>
-
-    <p>Only one tribute can claim victory.</p>
-
-    <p>Participation is voluntary. Use fictional character names and information.</p>
-
-  </section>
-
+<section id="rules" class="panel">
+<h2>Rules of the Games</h2>
+<p>Each fictional tribute receives 100 base attribute points.</p>
+<p>Attributes range from 5 to 20.</p>
+<p>Each tribute selects one weapon, one equipment item, two distinct positive traits and one negative trait.</p>
+<p>Attributes, personality, decisions and chance influence the fictional simulation.</p>
+<p>Alliances may form or dissolve.</p>
+<p>Eliminations are permanent within the game.</p>
+<p>Only one tribute can claim victory.</p>
+<p>Participation is voluntary. Use fictional names and information.</p>
+</section>
 </main>
 
 <footer>
-
-  DIVISION HUNGER GAMES<br><br>
-
-  UNOFFICIAL FICTIONAL SIMULATION
-
+DIVISION HUNGER GAMES<br><br>
+UNOFFICIAL FICTIONAL SIMULATION
 </footer>
 
 <script>
+const $ = id => document.getElementById(id);
 
 function show(id) {
-
   document.querySelectorAll('.panel').forEach(
-
-    panel => panel.style.display = 'none'
-
+    p => p.style.display = 'none'
   );
-
-  const selected = document.getElementById(id);
-
-  selected.style.display = 'block';
-
-  selected.scrollIntoView({
-
-    behavior: 'smooth',
-
-    block: 'nearest'
-
-  });
-
+  $(id).style.display = 'block';
+  $(id).scrollIntoView({behavior:'smooth'});
 }
 
+const attributes = [
+  ['Strength','Physical power'],
+  ['Speed','Movement and agility'],
+  ['Endurance','Stamina and resilience'],
+  ['Strategy','Planning and judgment'],
+  ['Stealth','Avoiding detection'],
+  ['Combat Skill','Fictional combat proficiency'],
+  ['Survival Skills','Resourcefulness in the arena']
+];
+
+const defaults = [15,15,15,15,15,15,10];
+
+attributes.forEach((a,i) => {
+  const div = document.createElement('div');
+  div.className = 'attribute';
+  div.innerHTML = `
+    <label for="stat${i}">
+    ${a[0]}
+    <span class="value" id="value${i}">${defaults[i]}</span>
+    </label>
+    <input type="range" id="stat${i}" min="5" max="20"
+    value="${defaults[i]}" oninput="updateStats()">
+    <div class="description">${a[1]}</div>`;
+  $('attributes').appendChild(div);
+});
+
+for(let i=1;i<=12;i++) {
+  $('district').add(new Option('District '+i));
+}
+
+const traits = [
+  'Calm','Resourceful','Observant','Loyal',
+  'Adaptable','Disciplined','Courageous',
+  'Patient','Charismatic','Determined'
+];
+
+traits.forEach(t => {
+  $('positive1').add(new Option(t));
+  $('positive2').add(new Option(t));
+});
+$('positive2').selectedIndex = 1;
+
+function getStats() {
+  return attributes.map((a,i) =>
+    Number($('stat'+i).value));
+}
+
+function updateStats() {
+  const stats = getStats();
+  const total = stats.reduce((a,b)=>a+b,0);
+  stats.forEach((v,i)=>$('value'+i).textContent=v);
+  $('points').textContent = total+' / 100';
+  $('remaining').textContent =
+    total===100 ? 'Valid build' :
+    total>100 ? (total-100)+' points over budget' :
+    (100-total)+' points remaining';
+  $('remaining').style.color =
+    total===100 ? '#8ed18e' : '#e5b45d';
+  $('bar').style.width = Math.min(total,100)+'%';
+  $('bar').style.background =
+    total>100 ? '#d9534f' : '#d4af37';
+  $('reviewButton').disabled = total!==100;
+}
+
+function resetStats() {
+  defaults.forEach((v,i)=>$('stat'+i).value=v);
+  updateStats();
+}
+
+$('builder').addEventListener('submit',function(e){
+  e.preventDefault();
+  const stats = getStats();
+  if(stats.reduce((a,b)=>a+b,0)!==100) return;
+  if(!$('name').value.trim()){
+    $('error').textContent='Enter a tribute name.';
+    return;
+  }
+  if($('positive1').value===$('positive2').value){
+    $('error').textContent='Choose two different positive traits.';
+    return;
+  }
+  $('error').textContent='';
+  $('summary').textContent = [
+    'TRIBUTE: '+$('name').value.trim(),
+    $('district').value,
+    'Height: '+$('height').value,
+    '',
+    'ATTRIBUTES — 100 POINTS',
+    ...attributes.map((a,i)=>a[0]+': '+stats[i]),
+    '',
+    'Weapon: '+$('weapon').value,
+    'Equipment: '+$('equipment').value,
+    'Positive traits: '+$('positive1').value+
+      ', '+$('positive2').value,
+    'Negative trait: '+$('negative').value,
+    'Strategy: '+$('strategy').value
+  ].join('\n');
+  $('builder').hidden=true;
+  $('review').hidden=false;
+  $('review').scrollIntoView({behavior:'smooth'});
+});
+
+function editBuild(){
+  $('review').hidden=true;
+  $('builder').hidden=false;
+  $('register').scrollIntoView({behavior:'smooth'});
+}
+
+async function copyBuild(){
+  try {
+    await navigator.clipboard.writeText($('summary').textContent);
+    $('copyStatus').textContent='Character profile copied!';
+  } catch(e){
+    $('copyStatus').textContent='Select and copy the profile manually.';
+  }
+}
+
+updateStats();
 </script>
-
 </body>
-
 </html>
