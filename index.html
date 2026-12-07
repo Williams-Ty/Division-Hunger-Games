@@ -1,0 +1,401 @@
+
+
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Division Hunger Games</title>
+
+<style>
+
+* { box-sizing: border-box; }
+
+body {
+
+  margin: 0;
+
+  background: #0b0b0d;
+
+  color: #eee;
+
+  font-family: Arial, sans-serif;
+
+}
+
+header {
+
+  text-align: center;
+
+  padding: 45px 15px 30px;
+
+  background: radial-gradient(ellipse at top, #392b15, #0b0b0d 75%);
+
+}
+
+.emblem {
+
+  font-size: 65px;
+
+  color: #d4af37;
+
+}
+
+h1 {
+
+  color: #d4af37;
+
+  font-family: Georgia, serif;
+
+  font-size: 36px;
+
+  letter-spacing: 3px;
+
+  margin: 15px 0;
+
+}
+
+.subtitle {
+
+  letter-spacing: 5px;
+
+  font-size: 14px;
+
+}
+
+.motto {
+
+  color: #aaa;
+
+  font-style: italic;
+
+  font-family: Georgia, serif;
+
+}
+
+main {
+
+  max-width: 650px;
+
+  margin: auto;
+
+  padding: 20px;
+
+}
+
+.status {
+
+  border: 1px solid #65532c;
+
+  padding: 20px;
+
+  text-align: center;
+
+  border-radius: 8px;
+
+  margin-bottom: 25px;
+
+  background: #141414;
+
+}
+
+.status strong {
+
+  color: #d4af37;
+
+  letter-spacing: 2px;
+
+}
+
+.stats {
+
+  display: flex;
+
+  justify-content: space-around;
+
+  margin: 20px 0;
+
+}
+
+.number {
+
+  font-size: 30px;
+
+  color: #d4af37;
+
+  font-weight: bold;
+
+}
+
+small { color: #aaa; }
+
+button {
+
+  display: block;
+
+  width: 100%;
+
+  padding: 19px;
+
+  margin: 12px 0;
+
+  background: linear-gradient(120deg, #201c13, #121212);
+
+  border: 1px solid #806a36;
+
+  border-radius: 7px;
+
+  color: #d4af37;
+
+  font-size: 14px;
+
+  font-weight: bold;
+
+  letter-spacing: 2px;
+
+  text-align: left;
+
+  cursor: pointer;
+
+}
+
+button:hover {
+
+  background: #332919;
+
+}
+
+.panel {
+
+  display: none;
+
+  padding: 20px;
+
+  border: 1px solid #65532c;
+
+  border-radius: 8px;
+
+  background: #151515;
+
+  line-height: 1.7;
+
+}
+
+h2 {
+
+  color: #d4af37;
+
+  font-family: Georgia, serif;
+
+}
+
+footer {
+
+  text-align: center;
+
+  padding: 30px 15px;
+
+  color: #777;
+
+  font-size: 11px;
+
+  letter-spacing: 2px;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+  <small>THE CAPITOL PRESENTS</small>
+
+  <div class="emblem">&#10022;</div>
+
+  <h1>THE HUNGER GAMES</h1>
+
+  <div class="subtitle">DIVISION EDITION</div>
+
+  <p class="motto">May the odds be ever in your favor.</p>
+
+</header>
+
+<main>
+
+  <div class="status">
+
+    <small>OFFICIAL GAMES STATUS</small>
+
+    <p><strong>PRE-GAMES</strong></p>
+
+    <div class="stats">
+
+      <div>
+
+        <div class="number">0</div>
+
+        <small>TRIBUTES</small>
+
+      </div>
+
+      <div>
+
+        <div class="number">0</div>
+
+        <small>ELIMINATED</small>
+
+      </div>
+
+      <div>
+
+        <div class="number">0</div>
+
+        <small>SURVIVORS</small>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <button onclick="show('register')">
+
+    &#9873; REGISTER YOUR TRIBUTE
+
+  </button>
+
+  <button onclick="show('roster')">
+
+    &#9823; TRIBUTE ROSTER
+
+  </button>
+
+  <button onclick="show('arena')">
+
+    &#9876; ENTER THE ARENA
+
+  </button>
+
+  <button onclick="show('leaderboard')">
+
+    &#9733; LEADERBOARD
+
+  </button>
+
+  <button onclick="show('fallen')">
+
+    &#9760; FALLEN TRIBUTES
+
+  </button>
+
+  <button onclick="show('rules')">
+
+    &#9776; RULES &amp; ATTRIBUTES
+
+  </button>
+
+  <section id="register" class="panel">
+
+    <h2>Tribute Registration</h2>
+
+    <p>Registration opens soon. Prepare your character for the Games.</p>
+
+  </section>
+
+  <section id="roster" class="panel">
+
+    <h2>Tribute Roster</h2>
+
+    <p>No tributes have been announced.</p>
+
+  </section>
+
+  <section id="arena" class="panel">
+
+    <h2>The Arena</h2>
+
+    <p>The Games have not yet begun. Return here for official episodes.</p>
+
+  </section>
+
+  <section id="leaderboard" class="panel">
+
+    <h2>Leaderboard</h2>
+
+    <p>Rankings will appear once the Games begin.</p>
+
+  </section>
+
+  <section id="fallen" class="panel">
+
+    <h2>Fallen Tributes</h2>
+
+    <p>No eliminations have been recorded.</p>
+
+  </section>
+
+  <section id="rules" class="panel">
+
+    <h2>Rules of the Games</h2>
+
+    <p>Each fictional tribute receives 100 attribute points.</p>
+
+    <p>Character attributes, equipment, personality, decisions and chance influence the simulation.</p>
+
+    <p>Alliances may form or dissolve throughout the Games.</p>
+
+    <p>Eliminations are permanent within the simulation.</p>
+
+    <p>Only one tribute can claim victory.</p>
+
+    <p>Participation is voluntary. Use fictional character names and information.</p>
+
+  </section>
+
+</main>
+
+<footer>
+
+  DIVISION HUNGER GAMES<br><br>
+
+  UNOFFICIAL FICTIONAL SIMULATION
+
+</footer>
+
+<script>
+
+function show(id) {
+
+  document.querySelectorAll('.panel').forEach(
+
+    panel => panel.style.display = 'none'
+
+  );
+
+  const selected = document.getElementById(id);
+
+  selected.style.display = 'block';
+
+  selected.scrollIntoView({
+
+    behavior: 'smooth',
+
+    block: 'nearest'
+
+  });
+
+}
+
+</script>
+
+</body>
+
+</html>
