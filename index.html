@@ -670,4 +670,715 @@ $('nav').append(b);
 
 </script>
 
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+#moderator input,
+#moderator select,
+#moderator textarea {
+width:100%;
+margin:6px 0;
+padding:12px;
+background:#191919;
+color:#eee;
+border:1px solid #796532;
+border-radius:8px;
+font:inherit;
+}
+#moderator button{margin:5px 0}
+#moderator textarea{min-height:150px}
+#moderator .card{overflow-wrap:anywhere}
+.admin-grid{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:8px;
+text-align:center;
+}
+</style>
+
+<script>
+const db = supabase.createClient(
+'https://gaovxvsxvtnwfqsxtmwy.supabase.co',
+'sb_publishable_czxq3YEnSCKYDIx7xxZlGA_4q7bGBhK'
+);
+
+let moderator = false;
+let registrationOpen = false;
+
+const admin = document.createElement('section');
+admin.id = 'moderator';
+admin.hidden = true;
+
+admin.innerHTML = `
+<h2>CAPITOL CONTROL CENTER</h2>
+<p>Authorized moderators only.</p>
+
+<div id="adminLogin">
+<input id="adminEmail" type="email"
+placeholder="Email address">
+<input id="adminPassword" type="password"
+placeholder="Password">
+<button class="primary" id="loginBtn">
+Sign in
+</button>
+</div>
+
+<p id="adminMessage" role="status"></p>
+
+<div id="adminControls" hidden>
+
+<div class="admin-grid">
+<div class="card">
+<h2 id="adminTotal">0</h2>
+Registered
+</div>
+<div class="card">
+<h2 id="adminPending">0</h2>
+Pending
+</div>
+<div class="card">
+<h2 id="adminAlive">0</h2>
+Alive
+</div>
+<div class="card">
+<h2 id="adminFallen">0</h2>
+Eliminated
+</div>
+</div>
+
+<h3>Registration</h3>
+<p id="registrationStatus"></p>
+<button id="toggleRegistration">
+Open / Close Registration
+</button>
+
+<h3>Game status</h3>
+<select id="gameStatus">
+<option>PRE-GAMES</option>
+<option>REGISTRATION</option>
+<option>GAMES IN PROGRESS</option>
+<option>GAMES COMPLETE</option>
+</select>
+<button id="saveGameStatus">Update status</button>
+
+<h3>Manage tributes</h3>
+<button id="refreshAdmin">Refresh tributes</button>
+<div id="adminTributes"></div>
+
+<h3>Publish episode</h3>
+<input id="episodeNumber" type="number"
+min="1" placeholder="Episode number">
+<input id="episodeTitle" placeholder="Episode title">
+<textarea id="episodeContent"
+placeholder="Write episode here"></textarea>
+<button id="saveEpisode">Save draft</button>
+<button class="primary" id="publishEpisode">
+Publish episode
+</button>
+<div id="adminEpisodes"></div>
+
+<h3>Export data</h3>
+<button id="exportTributes">
+Copy all tribute data
+</button>
+
+<button id="logoutBtn">Sign out</button>
+</div>
+`;
+
+document.querySelector('main').append(admin);
+
+const adminLink = document.createElement('button');
+adminLink.textContent = 'Moderator Login';
+document.querySelector('footer').append(adminLink);
+
+adminLink.onclick = () => {
+tabs.forEach(t => $(t).hidden = true);
+admin.hidden = false;
+admin.scrollIntoView();
+};
+
+document.querySelectorAll('#nav button').forEach(b => {
+b.addEventListener('click', () => {
+admin.hidden = true;
+});
+});
+
+function adminMsg(message){
+$('adminMessage').textContent = message;
+}
+
+function makeElement(tag, text){
+const e = document.createElement(tag);
+e.textContent = text;
+return e;
+}
+
+function actionButton(parent, text, action){
+const b = makeElement('button',text);
+b.onclick = action;
+parent.append(b);
+return b;
+}
+
+async function checkModerator(){
+const {data:{session}} = await db.auth.getSession();
+
+moderator = false;
+
+if(session){
+const {data,error} = await db.rpc('is_moderator');
+moderator = !error && data === true;
+}
+
+$('adminLogin').hidden = moderator;
+$('adminControls').hidden = !moderator;
+
+if(moderator){
+await loadAdmin();
+}
+}
+
+$('loginBtn').onclick = async () => {
+adminMsg('Signing in...');
+
+const {error} = await db.auth.signInWithPassword({
+email:$('adminEmail').value.trim(),
+password:$('adminPassword').value
+});
+
+$('adminPassword').value = '';
+
+if(error){
+adminMsg(error.message);
+return;
+}
+
+await checkModerator();
+
+if(!moderator){
+await db.auth.signOut();
+adminMsg('This account is not a moderator.');
+return;
+}
+
+adminMsg('Moderator access granted.');
+};
+
+$('logoutBtn').onclick = async () => {
+await db.auth.signOut();
+moderator = false;
+$('adminControls').hidden = true;
+$('adminLogin').hidden = false;
+$('adminTributes').replaceChildren();
+$('adminEpisodes').replaceChildren();
+adminMsg('Signed out.');
+await loadPublic();
+};
+
+async function loadSettings(){
+const {data,error} = await db
+.from('game_settings')
+.select('*')
+.eq('id',1)
+.single();
+
+if(error){
+registrationOpen = false;
+return;
+}
+
+registrationOpen = data.registration_open;
+
+document.querySelector('header .card b')
+.textContent = data.game_status;
+
+$('registrationStatus').textContent =
+registrationOpen
+? 'Registration is OPEN'
+: 'Registration is CLOSED';
+
+$('gameStatus').value = data.game_status;
+
+$('toggleRegistration').textContent =
+registrationOpen
+? 'Close registration'
+: 'Open registration';
+
+submitButton.disabled = !registrationOpen;
+
+submitButton.textContent = registrationOpen
+? 'Submit tribute'
+: 'Registration closed';
+}
+
+async function updateSettings(values){
+const {error} = await db
+.from('game_settings')
+.update(values)
+.eq('id',1);
+
+if(error){
+adminMsg(error.message);
+return;
+}
+
+adminMsg('Settings updated.');
+await loadSettings();
+}
+
+$('toggleRegistration').onclick = () =>
+updateSettings({
+registration_open:!registrationOpen
+});
+
+$('saveGameStatus').onclick = () =>
+updateSettings({
+game_status:$('gameStatus').value
+});
+
+const submitButton =
+document.querySelector('#review button[disabled]');
+
+submitButton.disabled = true;
+submitButton.textContent = 'Registration closed';
+
+submitButton.onclick = async () => {
+
+submitButton.disabled = true;
+$('copyStatus').textContent = 'Submitting...';
+
+try{
+const {data,error} = await db.rpc('submit_tribute',{
+p_name:$('name').value.trim(),
+p_background:pick('background',bg),
+p_height:pick('height',heights),
+p_stats:stats,
+p_weapon:pick('weapon',weapons),
+p_equipment:pick('equipment',equipment),
+p_positive_1:pick('p1',positive),
+p_positive_2:pick('p2',positive),
+p_negative:pick('negative',negative),
+p_playstyle:pick('strategy',strategies),
+p_consent:$('consent').checked
+});
+
+if(error) throw error;
+
+$('copyStatus').textContent =
+'Tribute submitted! Awaiting moderator approval.';
+
+submitButton.textContent = 'Submitted';
+$('edit').disabled = true;
+
+}catch(error){
+$('copyStatus').textContent = error.message;
+submitButton.disabled = !registrationOpen;
+}
+};
+
+async function changeTribute(id, values){
+const {error} = await db
+.from('tributes')
+.update(values)
+.eq('id',id);
+
+if(error){
+adminMsg(error.message);
+return;
+}
+
+adminMsg('Tribute updated.');
+await loadAdmin();
+await loadPublic();
+}
+
+async function loadAdmin(){
+
+if(!moderator)return;
+
+await loadSettings();
+
+const {data,error} = await db
+.from('tributes')
+.select('*')
+.order('created_at');
+
+if(error){
+adminMsg(error.message);
+return;
+}
+
+$('adminTotal').textContent = data.length;
+
+$('adminPending').textContent =
+data.filter(t=>!t.approved).length;
+
+$('adminAlive').textContent =
+data.filter(t=>t.approved && t.status==='Alive').length;
+
+$('adminFallen').textContent =
+data.filter(t=>t.status==='Eliminated').length;
+
+const container = $('adminTributes');
+container.replaceChildren();
+
+data.forEach(t=>{
+
+const c = document.createElement('div');
+c.className = 'card';
+
+c.append(makeElement('h3',t.name));
+
+c.append(makeElement('p',
+`${t.background} | ${t.status} | ${
+t.approved?'Approved':'Pending'
+}`));
+
+const profile = makeElement('pre',
+JSON.stringify(t,null,2));
+
+profile.hidden = true;
+c.append(profile);
+
+actionButton(c,'View full profile',()=>{
+profile.hidden = !profile.hidden;
+});
+
+actionButton(c,
+t.approved?'Unapprove':'Approve',
+()=>changeTribute(t.id,{
+approved:!t.approved
+}));
+
+actionButton(c,'Edit name',()=>{
+const name = prompt('Tribute name',t.name);
+if(name && name.trim()){
+changeTribute(t.id,{name:name.trim()});
+}
+});
+
+actionButton(c,
+t.status==='Eliminated'?'Restore tribute':'Mark eliminated',
+()=>changeTribute(t.id,{
+status:t.status==='Eliminated'?'Alive':'Eliminated',
+placement:null
+}));
+
+actionButton(c,'Declare winner',()=>{
+if(confirm('Declare this tribute the winner?')){
+changeTribute(t.id,{
+status:'Winner',placement:1
+});
+}
+});
+
+actionButton(c,'Update placement',()=>{
+const v = prompt('Placement',t.placement||'');
+if(v===null)return;
+const n = Number(v);
+if(Number.isInteger(n)&&n>0){
+changeTribute(t.id,{placement:n});
+}
+});
+
+actionButton(c,'Update eliminations',()=>{
+const v = prompt('Eliminations',t.eliminations);
+if(v===null)return;
+const n = Number(v);
+if(Number.isInteger(n)&&n>=0){
+changeTribute(t.id,{eliminations:n});
+}
+});
+
+actionButton(c,'Delete tribute',async()=>{
+if(!confirm('Permanently delete '+t.name+'?'))return;
+
+const {error} = await db
+.from('tributes')
+.delete()
+.eq('id',t.id);
+
+if(error){
+adminMsg(error.message);
+return;
+}
+
+await loadAdmin();
+await loadPublic();
+});
+
+container.append(c);
+});
+
+await loadAdminEpisodes();
+}
+
+$('refreshAdmin').onclick = loadAdmin;
+
+async function saveEpisode(published){
+
+const n = Number($('episodeNumber').value);
+const title = $('episodeTitle').value.trim();
+const content = $('episodeContent').value.trim();
+
+if(!Number.isInteger(n)||n<1||!title||!content){
+adminMsg('Complete all episode fields.');
+return;
+}
+
+const {error} = await db
+.from('episodes')
+.upsert({
+episode_number:n,
+title,
+content,
+published
+},{onConflict:'episode_number'});
+
+if(error){
+adminMsg(error.message);
+return;
+}
+
+adminMsg(published?'Episode published.':'Draft saved.');
+
+await loadAdminEpisodes();
+await loadPublic();
+}
+
+$('saveEpisode').onclick = ()=>saveEpisode(false);
+
+$('publishEpisode').onclick = ()=>{
+if(confirm('Publish this episode publicly?')){
+saveEpisode(true);
+}
+};
+
+async function loadAdminEpisodes(){
+
+const {data,error} = await db
+.from('episodes')
+.select('*')
+.order('episode_number');
+
+if(error){
+adminMsg(error.message);
+return;
+}
+
+$('adminEpisodes').replaceChildren();
+
+data.forEach(e=>{
+
+const c = document.createElement('div');
+c.className = 'card';
+
+c.append(makeElement('b',
+`Episode ${e.episode_number}: ${e.title}`
+));
+
+c.append(makeElement('p',
+e.published?'Published':'Draft'
+));
+
+actionButton(c,'Edit episode',()=>{
+$('episodeNumber').value=e.episode_number;
+$('episodeTitle').value=e.title;
+$('episodeContent').value=e.content;
+$('episodeNumber').scrollIntoView();
+});
+
+actionButton(c,
+e.published?'Unpublish':'Publish',
+async()=>{
+const {error} = await db
+.from('episodes')
+.update({published:!e.published})
+.eq('id',e.id);
+
+if(error){
+adminMsg(error.message);
+return;
+}
+
+await loadAdminEpisodes();
+await loadPublic();
+});
+
+$('adminEpisodes').append(c);
+});
+}
+
+$('exportTributes').onclick = async()=>{
+
+const {data,error} = await db
+.from('tributes')
+.select('*');
+
+if(error){
+adminMsg(error.message);
+return;
+}
+
+try{
+await navigator.clipboard.writeText(
+JSON.stringify(data,null,2)
+);
+adminMsg('Tribute data copied.');
+}catch{
+adminMsg('Clipboard unavailable.');
+}
+};
+
+async function loadPublic(){
+
+await loadSettings();
+
+const {data,error} = await db
+.from('tributes')
+.select('*')
+.eq('approved',true);
+
+if(error){
+return;
+}
+
+const alive = data.filter(
+t=>t.status==='Alive'||t.status==='Winner'
+);
+
+const fallen = data.filter(
+t=>t.status==='Eliminated'
+);
+
+const counts = document.querySelectorAll('.stats p');
+
+[
+[data.length,'Tributes'],
+[fallen.length,'Eliminated'],
+[alive.length,'Survivors']
+].forEach((item,i)=>{
+counts[i].replaceChildren(
+document.createTextNode(item[0]),
+document.createElement('br'),
+document.createTextNode(item[1])
+);
+});
+
+$('roster').replaceChildren(
+makeElement('h2','Tribute roster')
+);
+
+if(!data.length){
+$('roster').append(
+makeElement('p','No approved tributes yet.')
+);
+}
+
+data.forEach(t=>{
+
+const c = document.createElement('div');
+c.className = 'card';
+
+c.append(makeElement('h3',t.name));
+c.append(makeElement('p',t.background));
+c.append(makeElement('p',t.status));
+
+c.append(makeElement('p',
+`Weapon: ${t.weapon}`
+));
+
+c.append(makeElement('p',
+`Equipment: ${t.equipment}`
+));
+
+const fields = [
+['Strength','strength'],
+['Speed','speed'],
+['Endurance','endurance'],
+['Strategy','strategy'],
+['Stealth','stealth'],
+['Combat Skill','combat_skill'],
+['Survival Skills','survival_skills']
+];
+
+fields.forEach(([label,key])=>{
+c.append(makeElement('div',
+`${label}: ${t[key]}`
+));
+});
+
+$('roster').append(c);
+});
+
+$('leaderboard').replaceChildren(
+makeElement('h2','Leaderboard')
+);
+
+[...data].sort((a,b)=>
+(a.placement??999)-(b.placement??999)
+|| b.eliminations-a.eliminations
+).forEach(t=>{
+$('leaderboard').append(
+makeElement('p',
+`${t.placement??'—'} | ${t.name} | ${
+t.eliminations
+} eliminations | ${t.status}`
+));
+});
+
+$('fallen').replaceChildren(
+makeElement('h2','The fallen')
+);
+
+if(!fallen.length){
+$('fallen').append(
+makeElement('p','No eliminations yet.')
+);
+}
+
+fallen.forEach(t=>{
+$('fallen').append(
+makeElement('p',
+`${t.name} — ${t.placement??'Unranked'}`
+));
+});
+
+const {data:episodes,error:episodeError} = await db
+.from('episodes')
+.select('*')
+.eq('published',true)
+.order('episode_number');
+
+if(episodeError)return;
+
+$('arena').replaceChildren(
+makeElement('h2','The arena')
+);
+
+if(!episodes.length){
+$('arena').append(
+makeElement('p','No episodes published yet.')
+);
+}
+
+episodes.forEach(e=>{
+const c = document.createElement('div');
+c.className = 'card';
+c.append(makeElement('h3',
+`Episode ${e.episode_number}: ${e.title}`
+));
+c.append(makeElement('pre',e.content));
+$('arena').append(c);
+});
+}
+
+loadPublic();
+checkModerator();
+
+</script>
+
+  
 </html>
