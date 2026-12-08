@@ -1380,5 +1380,270 @@ checkModerator();
 
 </script>
 
+
+<script>
+
+// VERSION 5 — PRIVACY UPDATE
+
+async function loadPublic(){
+
+await loadSettings();
+
+const {data,error} = await db
+.from('public_roster')
+.select('id,name,status,placement,eliminations');
+
+if(error){
+console.error(error);
+return;
+}
+
+const alive = data.filter(t =>
+t.status === 'Alive' ||
+t.status === 'Winner');
+
+const fallen = data.filter(t =>
+t.status === 'Eliminated');
+
+const counts =
+document.querySelectorAll('.stats p');
+
+[
+[data.length,'Tributes'],
+[fallen.length,'Eliminated'],
+[alive.length,'Survivors']
+].forEach((item,i)=>{
+counts[i].replaceChildren(
+document.createTextNode(item[0]),
+document.createElement('br'),
+document.createTextNode(item[1])
+);
+});
+
+// PUBLIC ROSTER
+
+$('roster').replaceChildren(
+makeElement('h2','Tribute roster')
+);
+
+$('roster').append(makeElement('p',
+`${data.length} registered tributes`
+));
+
+if(!data.length){
+$('roster').append(makeElement('p',
+'No approved tributes yet.'
+));
+}
+
+data.forEach(t=>{
+
+const c = document.createElement('div');
+c.className = 'card';
+
+c.append(makeElement('h3',t.name));
+
+const status = makeElement('b',t.status);
+
+status.style.color =
+t.status === 'Eliminated'
+? '#df7777'
+: t.status === 'Winner'
+? '#d4af37'
+: '#8ed18e';
+
+c.append(status);
+
+c.append(makeElement('p',
+`Eliminations: ${t.eliminations}`
+));
+
+c.append(makeElement('p',
+`Placement: ${t.placement ?? 'Unranked'}`
+));
+
+const privacy = makeElement('small',
+'🔒 Character build classified'
+);
+
+c.append(privacy);
+
+$('roster').append(c);
+
+});
+
+// LEADERBOARD
+
+$('leaderboard').replaceChildren(
+makeElement('h2','Leaderboard')
+);
+
+[...data].sort((a,b)=>
+(a.placement ?? 999) -
+(b.placement ?? 999) ||
+b.eliminations - a.eliminations
+).forEach(t=>{
+
+const c = document.createElement('div');
+c.className = 'card';
+
+c.append(makeElement('h3',t.name));
+
+c.append(makeElement('p',
+`Placement: ${t.placement ?? 'Unranked'}`
+));
+
+c.append(makeElement('p',
+`Eliminations: ${t.eliminations}`
+));
+
+c.append(makeElement('b',t.status));
+
+$('leaderboard').append(c);
+
+});
+
+// FALLEN TRIBUTES
+
+$('fallen').replaceChildren(
+makeElement('h2','The fallen')
+);
+
+if(!fallen.length){
+$('fallen').append(makeElement('p',
+'No eliminations yet.'
+));
+}
+
+fallen.forEach(t=>{
+
+const c = document.createElement('div');
+c.className = 'card';
+
+c.append(makeElement('h3',t.name));
+
+c.append(makeElement('p',
+`Placement: ${t.placement ?? 'Unranked'}`
+));
+
+$('fallen').append(c);
+
+});
+
+// PUBLISHED EPISODES
+
+const {data:episodes,error:episodeError}
+= await db
+.from('episodes')
+.select('*')
+.eq('published',true)
+.order('episode_number');
+
+if(episodeError)return;
+
+$('arena').replaceChildren(
+makeElement('h2','The arena')
+);
+
+if(!episodes.length){
+$('arena').append(makeElement('p',
+'No episodes published yet.'
+));
+}
+
+episodes.forEach(e=>{
+
+const c = document.createElement('div');
+c.className = 'card';
+
+c.append(makeElement('h3',
+`Episode ${e.episode_number}: ${e.title}`
+));
+
+c.append(makeElement('pre',e.content));
+
+$('arena').append(c);
+
+});
+
+}
+
+// UPDATE FOOTER
+
+const footer = document.querySelector('footer');
+
+Array.from(footer.childNodes).forEach(node=>{
+if(node.nodeType === 3){
+node.textContent = node.textContent.replace(
+'VERSION 3','VERSION 5'
+);
+}
+});
+
+// REMOVE OUTDATED REGISTRATION MESSAGE
+
+$('copyStatus').textContent =
+'All character builds are confidential.';
+
+// PREVENT REPEATED SUBMISSION
+
+const originalSubmit = submitButton.onclick;
+
+let submissionInProgress = false;
+let submissionComplete = false;
+
+submitButton.onclick = async () => {
+
+if(submissionInProgress ||
+submissionComplete)return;
+
+submissionInProgress = true;
+
+try{
+
+await originalSubmit();
+
+if(submitButton.textContent === 'Submitted'){
+submissionComplete = true;
+}
+
+}finally{
+
+submissionInProgress = false;
+
+if(submissionComplete){
+submitButton.disabled = true;
+}
+
+}
+
+};
+
+const originalLoadSettings = loadSettings;
+
+loadSettings = async function(){
+
+await originalLoadSettings();
+
+if(submissionComplete){
+submitButton.disabled = true;
+submitButton.textContent = 'Submitted';
+}
+
+};
+
+// AUTOMATIC PUBLIC UPDATES
+
+loadPublic();
+
+setInterval(()=>{
+if(!document.hidden){
+loadPublic();
+}
+},30000);
+
+</script>
+</html>
+
   
 </html>
