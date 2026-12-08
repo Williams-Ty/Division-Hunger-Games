@@ -1643,4 +1643,382 @@ loadPublic();
 },30000);
 
 </script>
+
+<style>
+#adminTributes details {
+  background:#191919;
+  border:1px solid #65532c;
+  border-radius:12px;
+  padding:16px;
+  margin:10px 0;
+}
+#adminTributes summary {
+  cursor:pointer;
+  color:#d4af37;
+  font-size:20px;
+  font-weight:bold;
+}
+.tribute-meta {
+  color:#aaa;
+  font-size:14px;
+  margin:8px 0;
+}
+.tribute-actions {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+}
+.tribute-actions button {
+  font-size:14px;
+  padding:10px;
+}
+.attribute-track {
+  background:#303030;
+  height:7px;
+  border-radius:8px;
+  overflow:hidden;
+  margin:5px 0 12px;
+}
+.attribute-fill {
+  background:#d4af37;
+  height:100%;
+  border-radius:8px;
+}
+#adminFilters {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+}
+#adminFilters button {
+  font-size:14px;
+}
+#adminFilters button.active {
+  background:#d4af37;
+  color:#111;
+}
+</style>
+
+<script>
+
+let tributeCache = [];
+let tributeFilter = 'all';
+
+const toolsPanel = document.createElement('div');
+
+toolsPanel.innerHTML = `
+<input id="tributeSearch"
+placeholder="Search tribute names..."
+autocomplete="off">
+
+<div id="adminFilters">
+<button data-filter="all">All</button>
+<button data-filter="pending">Pending</button>
+<button data-filter="approved">Approved</button>
+<button data-filter="alive">Alive</button>
+<button data-filter="eliminated">Eliminated</button>
+<button data-filter="winner">Winner</button>
+</div>
+
+<p id="filterCount"></p>
+`;
+
+$('adminTributes').before(toolsPanel);
+
+$('tributeSearch').oninput = renderTributes;
+
+document.querySelectorAll('#adminFilters button')
+.forEach(button => {
+
+button.onclick = () => {
+tributeFilter = button.dataset.filter;
+renderTributes();
+};
+
+});
+
+const attributeFields = [
+['Strength','strength'],
+['Speed','speed'],
+['Endurance','endurance'],
+['Strategy','strategy'],
+['Stealth','stealth'],
+['Combat Skill','combat_skill'],
+['Survival Skills','survival_skills']
+];
+
+function renderTributes(){
+
+if(!moderator)return;
+
+const search = $('tributeSearch')
+.value.trim().toLowerCase();
+
+const filtered = tributeCache.filter(t=>{
+
+if(!t.name.toLowerCase().includes(search))
+return false;
+
+switch(tributeFilter){
+case 'pending': return !t.approved;
+case 'approved': return t.approved;
+case 'alive':
+return t.approved && t.status==='Alive';
+case 'eliminated':
+return t.status==='Eliminated';
+case 'winner':
+return t.status==='Winner';
+default:return true;
+}
+
+});
+
+document.querySelectorAll('#adminFilters button')
+.forEach(b=>{
+b.classList.toggle(
+'active',
+b.dataset.filter===tributeFilter
+);
+});
+
+$('filterCount').textContent =
+`${filtered.length} of ${tributeCache.length} tributes`;
+
+const container = $('adminTributes');
+container.replaceChildren();
+
+if(!filtered.length){
+container.append(
+makeElement('p','No matching tributes.')
+);
+}
+
+filtered.forEach(t=>{
+
+const card = document.createElement('details');
+
+card.append(
+makeElement('summary',t.name)
+);
+
+const meta = makeElement('p',
+`${t.background} | ${
+t.approved?'Approved':'Pending'
+} | ${t.status}`
+);
+
+meta.className = 'tribute-meta';
+card.append(meta);
+
+const profile = document.createElement('div');
+
+profile.append(makeElement('h3','Private profile'));
+
+profile.append(makeElement('p',
+`Height: ${t.height}`
+));
+
+attributeFields.forEach(([label,key])=>{
+
+profile.append(makeElement('div',
+`${label}: ${t[key]}`
+));
+
+const track = document.createElement('div');
+track.className = 'attribute-track';
+
+const fill = document.createElement('div');
+fill.className = 'attribute-fill';
+
+fill.style.width =
+Math.min(100,Number(t[key])/26*100)+'%';
+
+track.append(fill);
+profile.append(track);
+
+});
+
+const total = attributeFields.reduce(
+(sum,[label,key])=>sum+Number(t[key]),0
+);
+
+profile.append(makeElement('b',
+`Total attributes: ${total}`
+));
+
+[
+['Weapon',t.weapon],
+['Equipment',t.equipment],
+['Positive traits',
+`${t.positive_trait_1}, ${t.positive_trait_2}`],
+['Negative trait',t.negative_trait],
+['Strategy',t.playstyle],
+['Placement',t.placement??'Unranked'],
+['Eliminations',t.eliminations]
+].forEach(([label,value])=>{
+profile.append(makeElement('p',
+`${label}: ${value}`
+));
+});
+
+card.append(profile);
+
+const actions = document.createElement('div');
+actions.className = 'tribute-actions';
+
+actionButton(actions,
+t.approved?'Unapprove':'Approve',
+()=>changeTribute(t.id,{
+approved:!t.approved
+}));
+
+actionButton(actions,'Edit name',()=>{
+
+const name = prompt('Tribute name',t.name);
+
+if(name && name.trim() &&
+name.trim().length<=40){
+changeTribute(t.id,{name:name.trim()});
+}
+
+});
+
+actionButton(actions,'Manage status',()=>{
+
+const status = prompt(
+'Enter Alive, Eliminated or Winner',
+t.status
+);
+
+if(!['Alive','Eliminated','Winner']
+.includes(status))return;
+
+if(status==='Winner' &&
+!confirm('Declare this tribute the winner?'))
+return;
+
+changeTribute(t.id,{
+status,
+placement:status==='Winner'?1:null
+});
+
+});
+
+actionButton(actions,'Placement',()=>{
+
+const value = prompt(
+'Placement',t.placement??''
+);
+
+if(value===null)return;
+
+const n = Number(value);
+
+if(Number.isInteger(n)&&n>0){
+changeTribute(t.id,{placement:n});
+}
+
+});
+
+actionButton(actions,'Eliminations',()=>{
+
+const value = prompt(
+'Eliminations',t.eliminations
+);
+
+if(value===null)return;
+
+const n = Number(value);
+
+if(Number.isInteger(n)&&n>=0){
+changeTribute(t.id,{eliminations:n});
+}
+
+});
+
+actionButton(actions,'Delete',async()=>{
+
+if(!confirm('Permanently delete '+t.name+'?'))
+return;
+
+const {error} = await db
+.from('tributes')
+.delete()
+.eq('id',t.id);
+
+if(error){
+adminMsg(error.message);
+return;
+}
+
+await loadAdmin();
+await loadPublic();
+
+});
+
+card.append(actions);
+container.append(card);
+
+});
+
+}
+
+loadAdmin = async function(){
+
+if(!moderator)return;
+
+await loadSettings();
+
+const {data,error} = await db
+.from('tributes')
+.select('*')
+.order('created_at');
+
+if(error){
+adminMsg(error.message);
+return;
+}
+
+tributeCache = data;
+
+$('adminTotal').textContent = data.length;
+
+$('adminPending').textContent =
+data.filter(t=>!t.approved).length;
+
+$('adminAlive').textContent =
+data.filter(t=>t.approved &&
+t.status==='Alive').length;
+
+$('adminFallen').textContent =
+data.filter(t=>t.approved &&
+t.status==='Eliminated').length;
+
+renderTributes();
+
+await loadAdminEpisodes();
+
+};
+
+$('refreshAdmin').onclick = loadAdmin;
+
+$('logoutBtn').addEventListener('click',()=>{
+tributeCache = [];
+$('adminTributes').replaceChildren();
+$('tributeSearch').value = '';
+});
+
+Array.from(
+document.querySelector('footer').childNodes
+).forEach(node=>{
+if(node.nodeType===3){
+node.textContent = node.textContent.replace(
+/VERSION 5(?:\.1)?/,'VERSION 5.1'
+);
+}
+});
+
+checkModerator();
+
+</script>
 </html>
+
