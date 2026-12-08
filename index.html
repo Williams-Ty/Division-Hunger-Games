@@ -2020,5 +2020,574 @@ node.textContent = node.textContent.replace(
 checkModerator();
 
 </script>
+
+<style>
+#teamControl52, #publicTeams52 {
+  border:1px solid #65532c;
+  background:#191919;
+  border-radius:12px;
+  padding:16px;
+  margin:16px 0;
+}
+#teamControl52 select,
+#teamControl52 input {
+  width:100%;
+  margin:8px 0;
+}
+.team-card52 {
+  border:1px solid #65532c;
+  border-radius:10px;
+  padding:12px;
+  margin:12px 0;
+}
+.team-card52 h3 {
+  color:#d4af37;
+}
+.team-actions52 {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+}
+</style>
+
+<script>
+(()=>{
+const panel = document.createElement('div');
+panel.id = 'teamControl52';
+
+panel.innerHTML = `
+<h2>GAME CONFIGURATION</h2>
+
+<label>Game Mode</label>
+<select id="mode52">
+<option>Solos</option>
+<option>Duos</option>
+<option>Trios</option>
+<option>Squads</option>
+<option value="Custom">Custom Teams</option>
+</select>
+
+<div id="custom52" hidden>
+<label>Custom Team Size</label>
+<input id="size52" type="number" min="2" value="5">
+</div>
+
+<label>Maximum Tributes</label>
+<input id="capacity52" type="number" min="1" value="24">
+
+<label>
+<input id="betray52" type="checkbox"
+style="width:auto" checked>
+Allow Betrayal
+</label>
+
+<button id="saveConfig52">Save Configuration</button>
+
+<div id="teamArea52" hidden>
+
+<h2>TEAM MANAGEMENT</h2>
+
+<p id="teamState52"></p>
+
+<input id="teamName52"
+placeholder="Enter team name" maxlength="40">
+
+<button id="createTeam52">Create Team</button>
+
+<div class="team-actions52">
+<button id="publishTeams52">Publish Teams</button>
+<button id="lockTeams52">Lock Teams</button>
+</div>
+
+<div id="teamsList52"></div>
+
+<h3>Assign Tributes</h3>
+<div id="assignments52"></div>
+
+</div>
+
+<p id="teamMessage52"></p>
+`;
+
+$('adminTributes').before(panel);
+
+let settings52 = {};
+let teams52 = [];
+let tributes52 = [];
+
+function message52(text){
+$('teamMessage52').textContent = text;
+}
+
+function targetSize52(){
+return {
+Duos:2,
+Trios:3,
+Squads:4,
+Custom:settings52.custom_team_size
+}[settings52.game_mode] || 1;
+}
+
+function updateMode52(){
+$('custom52').hidden =
+$('mode52').value !== 'Custom';
+}
+
+$('mode52').onchange = updateMode52;
+
+async function refresh52(){
+
+if(!moderator)return;
+
+const [s,t,p] = await Promise.all([
+db.from('game_settings').select('*').eq('id',1).single(),
+db.from('teams').select('*').order('created_at'),
+db.from('tributes').select('id,name,approved,team_id,status').order('name')
+]);
+
+const error = s.error || t.error || p.error;
+
+if(error){
+message52(error.message);
+return;
+}
+
+settings52 = s.data;
+teams52 = t.data;
+tributes52 = p.data.filter(x=>x.approved);
+
+$('mode52').value = settings52.game_mode;
+$('size52').value = settings52.custom_team_size;
+$('capacity52').value = settings52.max_tributes;
+$('betray52').checked = settings52.betrayal_allowed;
+
+updateMode52();
+
+$('teamArea52').hidden =
+settings52.game_mode === 'Solos';
+
+$('teamState52').textContent =
+`${teams52.length} teams | ${
+settings52.teams_published?'Public':'Private'
+} | ${
+settings52.teams_locked?'Locked':'Unlocked'
+}`;
+
+$('publishTeams52').textContent =
+settings52.teams_published?
+'Unpublish Teams':'Publish Teams';
+
+$('lockTeams52').textContent =
+settings52.teams_locked?
+'Unlock Teams':'Lock Teams';
+
+$('createTeam52').disabled =
+settings52.teams_locked;
+
+$('mode52').disabled =
+settings52.teams_locked;
+
+$('size52').disabled =
+settings52.teams_locked;
+
+render52();
+}
+
+async function save52(values){
+
+if(!moderator)return;
+
+const {error} = await db
+.from('game_settings')
+.update(values)
+.eq('id',1);
+
+if(error){
+message52(error.message);
+return;
+}
+
+message52('Settings saved.');
+await refresh52();
+await loadPublic();
+}
+
+$('saveConfig52').onclick = async ()=>{
+
+const capacity = Number($('capacity52').value);
+const size = Number($('size52').value);
+
+if(!Number.isInteger(capacity)||capacity<1){
+message52('Enter a valid registration capacity.');
+return;
+}
+
+if(!Number.isInteger(size)||size<2){
+message52('Enter a valid custom team size.');
+return;
+}
+
+const values = {
+max_tributes:capacity,
+betrayal_allowed:$('betray52').checked
+};
+
+if(!settings52.teams_locked){
+
+values.game_mode = $('mode52').value;
+values.custom_team_size = size;
+
+if(values.game_mode!==settings52.game_mode ||
+size!==settings52.custom_team_size){
+values.teams_published = false;
+}
+
+}
+
+await save52(values);
+
+};
+
+$('createTeam52').onclick = async ()=>{
+
+if(!moderator||settings52.teams_locked)return;
+
+const name = $('teamName52').value.trim();
+
+if(!name){
+message52('Enter a team name.');
+return;
+}
+
+const {error} = await db
+.from('teams').insert({name});
+
+if(error){
+message52(error.message);
+return;
+}
+
+$('teamName52').value = '';
+message52('Team created.');
+await refresh52();
+await loadPublic();
+
+};
+
+function validateTeams52(){
+
+if(settings52.game_mode==='Solos')return true;
+
+if(!tributes52.length){
+message52('No approved tributes.');
+return false;
+}
+
+if(tributes52.some(t=>!t.team_id)){
+message52('Assign every approved tribute first.');
+return false;
+}
+
+const size = targetSize52();
+
+if(teams52.some(team=>{
+const count = tributes52.filter(
+t=>t.team_id===team.id
+).length;
+
+return count!==0 && count!==size;
+})){
+message52(
+'Every participating team must have '+size+' members.'
+);
+return false;
+}
+
+return true;
+
+}
+
+$('publishTeams52').onclick = async ()=>{
+
+if(!settings52.teams_published &&
+!validateTeams52())return;
+
+await save52({
+teams_published:!settings52.teams_published
+});
+
+};
+
+$('lockTeams52').onclick = async ()=>{
+
+if(!settings52.teams_locked &&
+!validateTeams52())return;
+
+if(!confirm(
+settings52.teams_locked?
+'Unlock team assignments?':
+'Lock all team assignments?'
+))return;
+
+await save52({
+teams_locked:!settings52.teams_locked
+});
+
+};
+
+function render52(){
+
+const list = $('teamsList52');
+list.replaceChildren();
+
+teams52.forEach(team=>{
+
+const card = document.createElement('div');
+card.className = 'team-card52';
+
+const members = tributes52.filter(
+t=>t.team_id===team.id
+);
+
+card.append(makeElement('h3',team.name));
+
+card.append(makeElement('p',
+`${members.length}/${targetSize52()} members`
+));
+
+members.forEach(t=>{
+card.append(makeElement('p',
+`${t.name} — ${t.status}`
+));
+});
+
+if(!members.length){
+card.append(makeElement('p','No members assigned.'));
+}
+
+if(!settings52.teams_locked){
+
+actionButton(card,'Rename Team',async()=>{
+
+const name = prompt('New team name',team.name);
+
+if(!name||!name.trim()||
+name.trim().length>40)return;
+
+const {error} = await db.from('teams')
+.update({name:name.trim()})
+.eq('id',team.id);
+
+if(error){
+message52(error.message);
+return;
+}
+
+await refresh52();
+await loadPublic();
+
+});
+
+actionButton(card,'Delete Team',async()=>{
+
+if(!confirm('Delete '+team.name+
+'? Members will become unassigned.'))return;
+
+const {error} = await db.from('teams')
+.delete().eq('id',team.id);
+
+if(error){
+message52(error.message);
+return;
+}
+
+await refresh52();
+await loadPublic();
+
+});
+
+}
+
+list.append(card);
+
+});
+
+const assignments = $('assignments52');
+assignments.replaceChildren();
+
+tributes52.forEach(t=>{
+
+const row = document.createElement('div');
+row.className = 'team-card52';
+
+row.append(makeElement('b',t.name));
+
+const select = document.createElement('select');
+
+select.add(new Option('Unassigned',''));
+
+teams52.forEach(team=>{
+select.add(new Option(team.name,team.id));
+});
+
+select.value = t.team_id || '';
+select.disabled = settings52.teams_locked;
+
+select.onchange = async ()=>{
+
+const selected = select.value || null;
+
+if(selected){
+
+const count = tributes52.filter(
+p=>p.team_id===selected && p.id!==t.id
+).length;
+
+if(count>=targetSize52()){
+message52('That team is already full.');
+select.value = t.team_id || '';
+return;
+}
+
+}
+
+const {error} = await db.from('tributes')
+.update({team_id:selected})
+.eq('id',t.id);
+
+if(error){
+message52(error.message);
+select.value = t.team_id || '';
+return;
+}
+
+message52('Team assignment saved.');
+await refresh52();
+await loadPublic();
+
+};
+
+row.append(select);
+assignments.append(row);
+
+});
+
+}
+
+const publicPanel = document.createElement('div');
+publicPanel.id = 'publicTeams52';
+publicPanel.hidden = true;
+
+$('leaderboard').append(publicPanel);
+
+async function public52(){
+
+const [s,t,m] = await Promise.all([
+db.from('game_settings')
+.select('game_mode,teams_published')
+.eq('id',1).single(),
+
+db.from('public_teams').select('*'),
+
+db.from('public_team_members').select('*')
+]);
+
+if(s.error||t.error||m.error){
+publicPanel.hidden = true;
+return;
+}
+
+publicPanel.replaceChildren();
+
+if(s.data.game_mode==='Solos' ||
+!s.data.teams_published){
+publicPanel.hidden = true;
+return;
+}
+
+publicPanel.hidden = false;
+
+publicPanel.append(
+makeElement('h2','TEAM STANDINGS')
+);
+
+publicPanel.append(
+makeElement('p','Game Mode: '+s.data.game_mode)
+);
+
+t.data.filter(team=>team.total_members>0)
+.sort((a,b)=>
+b.surviving_members-a.surviving_members ||
+b.eliminations-a.eliminations
+)
+.forEach(team=>{
+
+const card = document.createElement('div');
+card.className = 'team-card52';
+
+card.append(makeElement('h3',team.name));
+
+card.append(makeElement('p',
+`Survivors: ${team.surviving_members}/${team.total_members}`
+));
+
+card.append(makeElement('p',
+`Eliminations: ${team.eliminations}`
+));
+
+m.data.filter(member=>member.team_id===team.id)
+.forEach(member=>{
+card.append(makeElement('p',
+`${member.name} — ${member.status}`
+));
+});
+
+publicPanel.append(card);
+
+});
+
+}
+
+const previousAdmin52 = loadAdmin;
+
+loadAdmin = async function(){
+await previousAdmin52();
+if(moderator)await refresh52();
+};
+
+$('refreshAdmin').onclick = loadAdmin;
+
+const previousPublic52 = loadPublic;
+
+loadPublic = async function(){
+await previousPublic52();
+await public52();
+};
+
+$('logoutBtn').addEventListener('click',()=>{
+teams52 = [];
+tributes52 = [];
+settings52 = {};
+$('teamsList52').replaceChildren();
+$('assignments52').replaceChildren();
+$('teamName52').value = '';
+$('teamMessage52').textContent = '';
+});
+
+Array.from(document.querySelector('footer').childNodes)
+.forEach(node=>{
+if(node.nodeType===3){
+node.textContent = node.textContent.replace(
+/VERSION 5(?:\.\d+)?/i,'VERSION 5.2'
+);
+}
+});
+
+checkModerator();
+loadPublic();
+
+})();
+</script>
 </html>
+
 
