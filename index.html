@@ -2588,6 +2588,148 @@ loadPublic();
 
 })();
 </script>
+
+  
+<script>
+(() => {
+  // VERSION 5.6 — GENDER SELECTION
+
+  const genderBox = document.createElement('div');
+
+  genderBox.id = 'genderBox56';
+  genderBox.style.margin = '16px 0';
+
+  genderBox.innerHTML = `
+    <label for="gender56">
+      Gender
+    </label>
+
+    <select id="gender56" required
+      style="width:100%;margin-top:8px;">
+      <option value="">Select gender</option>
+      <option value="Male">Male</option>
+      <option value="Female">Female</option>
+    </select>
+
+    <p style="font-size:12px;opacity:0.7;">
+      Determines character appearance and
+      storytelling. No attribute bonuses.
+    </p>
+  `;
+
+  $('name').after(genderBox);
+
+  // REQUIRE GENDER BEFORE SUBMISSION
+
+  submitButton.addEventListener('click', e => {
+    const gender = $('gender56').value;
+
+    if (!['Male', 'Female'].includes(gender)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+
+      alert('Please select your character gender.');
+
+      $('gender56').focus();
+    }
+  }, true);
+
+  // CONNECT TO UPDATED DATABASE FUNCTION
+
+  const originalRPC56 = db.rpc.bind(db);
+
+  db.rpc = function(name, args, options) {
+    if (name === 'submit_tribute') {
+      return originalRPC56(
+        'submit_tribute_v56',
+        {
+          ...args,
+          p_gender: $('gender56').value
+        },
+        options
+      );
+    }
+
+    return originalRPC56(name, args, options);
+  };
+
+  // MODERATOR GENDER INFORMATION
+
+  const genderAdmin56 =
+    document.createElement('details');
+
+  genderAdmin56.id = 'genderAdmin56';
+  genderAdmin56.className = 'card';
+
+  genderAdmin56.innerHTML = `
+    <summary>Tribute Gender Information</summary>
+    <div id="genderList56"></div>
+  `;
+
+  $('adminTributes').before(genderAdmin56);
+
+  async function loadGender56() {
+    if (!moderator) return;
+
+    const { data, error } = await db
+      .from('tributes')
+      .select('name,gender')
+      .order('name');
+
+    const list = $('genderList56');
+    list.replaceChildren();
+
+    if (error) {
+      list.textContent = error.message;
+      return;
+    }
+
+    for (const tribute of data || []) {
+      list.append(
+        makeElement(
+          'p',
+          tribute.name + ' — ' +
+          (tribute.gender || 'Not specified')
+        )
+      );
+    }
+  }
+
+  const previousLoadAdmin56 = loadAdmin;
+
+  loadAdmin = async function() {
+    await previousLoadAdmin56();
+    await loadGender56();
+  };
+
+  $('refreshAdmin').onclick = loadAdmin;
+
+  $('logoutBtn').addEventListener('click', () => {
+    $('genderList56').replaceChildren();
+  });
+
+  // UPDATE WEBSITE VERSION
+
+  document.querySelectorAll('footer').forEach(f => {
+    const walker = document.createTreeWalker(
+      f, NodeFilter.SHOW_TEXT
+    );
+
+    while (walker.nextNode()) {
+      walker.currentNode.nodeValue =
+        walker.currentNode.nodeValue.replace(
+          /Version\s+5(?:\.\d+)?/gi,
+          'Version 5.6'
+        );
+    }
+  });
+
+  checkModerator();
+
+})();
+</script>
+
+  
 </html>
 
 
