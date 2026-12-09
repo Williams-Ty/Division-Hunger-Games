@@ -4326,7 +4326,416 @@ loadPublic();
 })();
 </script>
 
+
+<script>
+(() => {
+
+    // V6.3 — Expanded arsenal
+
+    const newWeapons = [
+        ['Katana',
+         'A refined blade emphasizing precision and agility.'],
+
+        ['Flail',
+         'An unconventional weapon with unpredictable movement.'],
+
+        ['Rapier',
+         'A lightweight dueling weapon emphasizing finesse.']
+    ];
+
+    const newEquipment = [
+        ['Medical Kit',
+         'Limited medical supplies for injury recovery.'],
+
+        ['Light Armor',
+         'Lightweight protection that preserves mobility.'],
+
+        ['Decoy',
+         'A deceptive item used to mislead opponents.']
+    ];
+
+    function expandOptions(id, collection, additions) {
+
+        const select = document.getElementById(id);
+
+        for (const entry of additions) {
+
+            if (collection.some(x => x[0] === entry[0]))
+                continue;
+
+            const index = collection.length;
+
+            collection.push(entry);
+
+            select.add(new Option(
+                entry[0] + ' — ' + entry[1],
+                index
+            ));
+        }
+    }
+
+    expandOptions('weapon', weapons, newWeapons);
+    expandOptions('equipment', equipment, newEquipment);
+
+    const unarmedIndex = weapons.findIndex(
+        w => w[0] === 'Unarmed'
+    );
+
+    if (unarmedIndex !== -1) {
+
+        weapons[unarmedIndex][1] =
+            'Specialized hand-to-hand fighter. '
+            + 'Starting unarmed grants unique combat '
+            + 'advantages in the simulation.';
+
+        const option = document.getElementById('weapon')
+            .querySelector(
+                'option[value="' + unarmedIndex + '"]'
+            );
+
+        if (option) {
+            option.textContent =
+                'Unarmed — Hand-to-hand specialist';
+        }
+    }
+
+    // Registration update announcement
+
+    const announcement = document.createElement('div');
+
+    announcement.className = 'card';
+
+    announcement.innerHTML = `
+        <h3>SEASON THREE — EXPANDED ARSENAL</h3>
+
+        <p>
+            New weapons: Katana, Flail and Rapier.
+        </p>
+
+        <p>
+            New equipment: Medical Kit,
+            Light Armor and Decoy.
+        </p>
+
+        <p>
+            Unarmed is now a dedicated fighting
+            specialization.
+        </p>
+
+        <small>
+            Already registered? Contact the moderator
+            to revise your loadout without changing
+            your attributes.
+        </small>
+    `;
+
+    document.getElementById('choices')
+        .before(announcement);
+
+    // Moderator loadout management
+
+    const panel = document.createElement('div');
+
+    panel.id = 'loadoutManager63';
+    panel.className = 'card';
+    panel.hidden = true;
+
+    panel.innerHTML = `
+        <h2>LOADOUT MANAGEMENT</h2>
+
+        <p>
+            Revise a tribute's weapon and equipment
+            without changing their attributes,
+            identity or personality.
+        </p>
+
+        <label>Character</label>
+        <select id="loadoutTribute63"></select>
+
+        <label>Weapon</label>
+        <select id="loadoutWeapon63"></select>
+
+        <p id="loadoutWeaponDesc63" class="desc"></p>
+
+        <label>Equipment</label>
+        <select id="loadoutEquipment63"></select>
+
+        <p id="loadoutEquipmentDesc63" class="desc"></p>
+
+        <button id="loadoutSave63" class="primary">
+            Save Loadout
+        </button>
+
+        <button id="loadoutRefresh63">
+            Refresh Characters
+        </button>
+
+        <p id="loadoutMessage63"></p>
+    `;
+
+    document.getElementById('adminControls')
+        .append(panel);
+
+    const el = id => document.getElementById(id);
+
+    let characters = [];
+    let saving = false;
+    let request = 0;
+    let editable = false;
+
+    function message(text, error = false) {
+
+        el('loadoutMessage63').textContent = text;
+
+        el('loadoutMessage63').style.color =
+            error ? '#ff7777' : '#d4af37';
+    }
+
+    for (const w of weapons) {
+        el('loadoutWeapon63').add(
+            new Option(w[0], w[0])
+        );
+    }
+
+    for (const e of equipment) {
+        el('loadoutEquipment63').add(
+            new Option(e[0], e[0])
+        );
+    }
+
+    function descriptions() {
+
+        const weapon = weapons.find(
+            w => w[0] === el('loadoutWeapon63').value
+        );
+
+        const gear = equipment.find(
+            e => e[0] === el('loadoutEquipment63').value
+        );
+
+        el('loadoutWeaponDesc63').textContent =
+            weapon ? weapon[1] : '';
+
+        el('loadoutEquipmentDesc63').textContent =
+            gear ? gear[1] : '';
+    }
+
+    function selectedCharacter() {
+
+        const t = characters.find(
+            c => c.id === el('loadoutTribute63').value
+        );
+
+        el('loadoutSave63').disabled =
+            !t || !editable || saving;
+
+        if (!t) return;
+
+        el('loadoutWeapon63').value = t.weapon;
+        el('loadoutEquipment63').value = t.equipment;
+
+        descriptions();
+    }
+
+    async function refreshLoadouts() {
+
+        const version = ++request;
+
+        try {
+
+            const {data: authorized, error: authError}
+                = await db.rpc('is_moderator');
+
+            if (version !== request) return;
+
+            if (authError || !authorized) {
+                panel.hidden = true;
+                return;
+            }
+
+            panel.hidden = false;
+
+            const [roster, settings] = await Promise.all([
+
+                db.from('tributes')
+                    .select('id,name,weapon,equipment,approved')
+                    .order('name'),
+
+                db.from('game_settings')
+                    .select('registration_open')
+                    .eq('id', 1)
+                    .single()
+            ]);
+
+            if (version !== request) return;
+
+            if (roster.error) throw roster.error;
+            if (settings.error) throw settings.error;
+
+            editable =
+                settings.data.registration_open === true;
+
+            characters = roster.data || [];
+
+            const select = el('loadoutTribute63');
+            const previous = select.value;
+
+            select.replaceChildren(
+                new Option('Select character...', '')
+            );
+
+            for (const t of characters) {
+
+                select.add(new Option(
+                    t.name + (
+                        t.approved
+                            ? ' — Approved'
+                            : ' — Pending'
+                    ),
+                    t.id
+                ));
+            }
+
+            if (characters.some(t => t.id === previous)) {
+                select.value = previous;
+            }
+
+            selectedCharacter();
+
+            if (!editable) {
+                message(
+                    'Loadout editing is locked while '
+                    + 'registration is closed.'
+                );
+            }
+
+        } catch (e) {
+
+            if (version === request) {
+                editable = false;
+                el('loadoutSave63').disabled = true;
+                message(e.message, true);
+            }
+        }
+    }
+
+    async function saveLoadout() {
+
+        if (saving || !editable) return;
+
+        const t = characters.find(
+            c => c.id === el('loadoutTribute63').value
+        );
+
+        if (!t) {
+            message('Select a character.', true);
+            return;
+        }
+
+        const weapon = el('loadoutWeapon63').value;
+        const equipmentName =
+            el('loadoutEquipment63').value;
+
+        if (!weapons.some(w => w[0] === weapon)
+            || !equipment.some(e => e[0] === equipmentName)) {
+
+            message('Invalid loadout.', true);
+            return;
+        }
+
+        if (!confirm(
+            'Update ' + t.name + '?\n\n'
+            + 'Weapon: ' + weapon + '\n'
+            + 'Equipment: ' + equipmentName
+        )) return;
+
+        saving = true;
+        el('loadoutSave63').disabled = true;
+
+        try {
+
+            const {data: authorized, error: authError}
+                = await db.rpc('is_moderator');
+
+            if (authError || !authorized)
+                throw new Error('Moderator access required.');
+
+            const {data: settings, error: settingsError}
+                = await db.from('game_settings')
+                    .select('registration_open')
+                    .eq('id', 1)
+                    .single();
+
+            if (settingsError) throw settingsError;
+
+            if (!settings.registration_open)
+                throw new Error('Registration is closed.');
+
+            const {error} = await db
+                .from('tributes')
+                .update({
+                    weapon: weapon,
+                    equipment: equipmentName
+                })
+                .eq('id', t.id)
+                .select('id')
+                .single();
+
+            if (error) throw error;
+
+            message(t.name + ' — Loadout updated.');
+
+            await loadAdmin();
+
+        } catch (e) {
+            message(e.message, true);
+        } finally {
+            saving = false;
+            el('loadoutSave63').disabled =
+                !editable || !el('loadoutTribute63').value;
+        }
+    }
+
+    el('loadoutTribute63').onchange = selectedCharacter;
+    el('loadoutWeapon63').onchange = descriptions;
+    el('loadoutEquipment63').onchange = descriptions;
+    el('loadoutSave63').onclick = saveLoadout;
+    el('loadoutRefresh63').onclick = refreshLoadouts;
+
+    el('loadoutSave63').disabled = true;
+
+    const previousAdmin63 = loadAdmin;
+
+    loadAdmin = async function() {
+
+        await previousAdmin63();
+        await refreshLoadouts();
+    };
+
+    el('refreshAdmin').onclick = loadAdmin;
+
+    db.auth.onAuthStateChange(event => {
+
+        if (event === 'SIGNED_OUT') {
+
+            request++;
+            characters = [];
+            editable = false;
+
+            panel.hidden = true;
+
+            el('loadoutTribute63').replaceChildren();
+            el('loadoutMessage63').textContent = '';
+        }
+    });
+
+    refreshLoadouts();
+
+})();
+</script>
+
 </html>
+
 
 
 
