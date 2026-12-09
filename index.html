@@ -3129,6 +3129,809 @@ loadPublic();
 })();
 </script>
 
+  
+<style>
+#legacy61 {
+    color: #eee;
+}
+#legacy61 h2, #legacy61 h3,
+.reader61 h2, .reader61 h3 {
+    color: #d4af37;
+}
+.legacyGrid61 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 10px;
+}
+.legacyGrid61 button {
+    min-height: 65px;
+}
+.legacyScroll61 {
+    overflow-x: auto;
+}
+.legacyTable61 {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.legacyTable61 th,
+.legacyTable61 td {
+    padding: 12px 7px;
+    text-align: center;
+    border-bottom: 1px solid #444;
+}
+.legacyTable61 th {
+    color: #d4af37;
+}
+.reader61 {
+    margin: 16px 0;
+    padding: 16px;
+    border: 1px solid #66552c;
+    border-radius: 12px;
+    background: #141414;
+    color: #eee;
+}
+.readerText61 {
+    line-height: 1.85;
+    overflow-wrap: anywhere;
+    font-family: Georgia, serif;
+    padding: 12px 0;
+    min-height: 220px;
+}
+.readerText61 p {
+    margin: 0 0 1.2em;
+    white-space: pre-wrap;
+}
+.readerProgress61 {
+    height: 5px;
+    background: #333;
+    border-radius: 5px;
+    overflow: hidden;
+    margin: 12px 0;
+}
+.readerProgress61 div {
+    height: 100%;
+    background: #d4af37;
+}
+.readerControls61 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.readerFull61 {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    margin: 0;
+    border-radius: 0;
+    overflow-y: auto;
+    padding: 24px 18px;
+}
+.legacyGold61 {
+    color: #d4af37;
+}
+</style>
+
+<script>
+(() => {
+    const node = (tag, text, cls) => {
+        const e = document.createElement(tag);
+        if (text !== undefined) e.textContent = text;
+        if (cls) e.className = cls;
+        return e;
+    };
+
+    function btn(text, action) {
+        const b = node('button', text);
+        b.type = 'button';
+        b.onclick = action;
+        return b;
+    }
+
+    function getLocal(key, fallback) {
+        try {
+            return localStorage.getItem(key) ?? fallback;
+        } catch {
+            return fallback;
+        }
+    }
+
+    function setLocal(key, value) {
+        try {
+            localStorage.setItem(key, value);
+        } catch {}
+    }
+
+    function pages61(content) {
+        const paragraphs = (content || '')
+            .replace(/\r\n/g, '\n')
+            .split(/\n\s*\n/)
+            .filter(p => p.trim());
+
+        const pages = [];
+        let current = [];
+        let count = 0;
+
+        for (const paragraph of paragraphs) {
+            const words = paragraph.trim().split(/\s+/);
+
+            if (words.length > 180) {
+                if (current.length) pages.push(current);
+                current = [];
+                count = 0;
+
+                for (let i = 0; i < words.length; i += 180) {
+                    pages.push([
+                        words.slice(i, i + 180).join(' ')
+                    ]);
+                }
+                continue;
+            }
+
+            if (count + words.length > 180
+                && current.length) {
+                pages.push(current);
+                current = [];
+                count = 0;
+            }
+
+            current.push(paragraph);
+            count += words.length;
+        }
+
+        if (current.length) pages.push(current);
+
+        return pages.length ? pages : [['No story available.']];
+    }
+
+    function formatted61(text) {
+        const p = node('p');
+        const parts = text.split(/(\*\*[^*]+\*\*)/g);
+
+        for (const part of parts) {
+            if (part.startsWith('**')
+                && part.endsWith('**')) {
+                p.append(node('strong', part.slice(2,-2)));
+            } else {
+                p.append(document.createTextNode(part));
+            }
+        }
+        return p;
+    }
+
+    function reader61(episodes, container, scope) {
+        container.replaceChildren();
+
+        if (!episodes.length) {
+            container.append(node('p',
+                'No published episodes available yet.'));
+            return;
+        }
+
+        const reader = node('div', undefined, 'reader61');
+        container.append(reader);
+
+        const select = node('select');
+
+        for (const ep of episodes) {
+            const option = node('option',
+                'Episode ' + ep.episode_number
+                + ' — ' + ep.title);
+
+            option.value = String(ep.id);
+
+            if (getLocal('finished61:' + scope + ':' + ep.id,
+                '0') === '1') {
+                option.textContent += ' ✓';
+            }
+
+            select.append(option);
+        }
+
+        reader.append(select);
+
+        const remembered = getLocal(
+            'episode61:' + scope, ''
+        );
+
+        if (episodes.some(e => String(e.id) === remembered)) {
+            select.value = remembered;
+        }
+
+        const heading = node('h2');
+        const progress = node('div', undefined,
+            'readerProgress61');
+        const bar = node('div');
+        progress.append(bar);
+
+        const label = node('p');
+        const controls = node('div', undefined,
+            'readerControls61');
+
+        const story = node('div', undefined,
+            'readerText61');
+
+        const nav = node('div', undefined,
+            'readerControls61');
+
+        let font = Math.max(14, Math.min(26,
+            Number(getLocal('font61', '18')) || 18));
+
+        let page = 0;
+        let allPages = [];
+        let episode;
+        let fullStory = false;
+
+        function key() {
+            return 'bookmark61:' + scope + ':' + episode.id;
+        }
+
+        function render(scroll = false) {
+            story.replaceChildren();
+            heading.textContent = episode.title;
+
+            const displayed = fullStory
+                ? allPages.flat()
+                : allPages[page];
+
+            for (const paragraph of displayed) {
+                story.append(formatted61(paragraph));
+            }
+
+            story.style.fontSize = font + 'px';
+
+            label.textContent = fullStory
+                ? 'Full episode'
+                : 'Page ' + (page + 1)
+                    + ' of ' + allPages.length;
+
+            bar.style.width = fullStory
+                ? '100%'
+                : ((page + 1) / allPages.length * 100) + '%';
+
+            previous.disabled = fullStory || page === 0;
+
+            next.disabled = fullStory
+                || page === allPages.length - 1;
+
+            setLocal(key(), String(page));
+            setLocal('font61', String(font));
+
+            if (scroll) {
+                if (reader.classList.contains('readerFull61')) {
+                    reader.scrollTop = 0;
+                } else {
+                    reader.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            }
+        }
+
+        function openEpisode() {
+            episode = episodes.find(
+                e => String(e.id) === select.value
+            ) || episodes[0];
+
+            allPages = pages61(episode.content);
+
+            page = Math.max(0, Math.min(
+                allPages.length - 1,
+                Number(getLocal(key(), '0')) || 0
+            ));
+
+            fullStory = false;
+
+            setLocal('episode61:' + scope,
+                String(episode.id));
+
+            render();
+        }
+
+        const previous = btn('‹ Previous', () => {
+            page = Math.max(0, page - 1);
+            render(true);
+        });
+
+        const next = btn('Next ›', () => {
+            page = Math.min(allPages.length - 1, page + 1);
+            render(true);
+        });
+
+        const fullscreen = btn('Full Screen', () => {
+            const active = reader.classList.toggle(
+                'readerFull61'
+            );
+            fullscreen.textContent =
+                active ? 'Exit Full Screen' : 'Full Screen';
+        });
+
+        const mode = btn('Full Story', () => {
+            fullStory = !fullStory;
+            mode.textContent =
+                fullStory ? 'Page Mode' : 'Full Story';
+            render(true);
+        });
+
+        controls.append(
+            btn('A−', () => {
+                font = Math.max(14, font - 2);
+                render();
+            }),
+            btn('A+', () => {
+                font = Math.min(26, font + 2);
+                render();
+            }),
+            fullscreen,
+            mode
+        );
+
+        nav.append(previous, next);
+
+        reader.append(
+            heading,
+            controls,
+            progress,
+            label,
+            story,
+            nav,
+            btn('Mark as Read ✓', () => {
+                setLocal(
+                    'finished61:' + scope + ':' + episode.id,
+                    '1'
+                );
+
+                const option = select.selectedOptions[0];
+
+                if (!option.textContent.endsWith(' ✓')) {
+                    option.textContent += ' ✓';
+                }
+            }),
+            btn('Restart Episode', () => {
+                page = 0;
+                fullStory = false;
+                mode.textContent = 'Full Story';
+                render(true);
+            })
+        );
+
+        select.onchange = openEpisode;
+        openEpisode();
+    }
+
+    // Public Legacy page
+
+    const legacy = node('section');
+    legacy.id = 'legacy61';
+    legacy.hidden = true;
+
+    document.querySelector('main').append(legacy);
+
+    const nav = document.getElementById('nav');
+
+    const legacyButton = btn('✦ LEGACY ✦', () => {
+        for (const section of
+            document.querySelectorAll('main > section')) {
+            section.hidden = true;
+            section.style.display = 'none';
+        }
+
+        legacy.hidden = false;
+        legacy.style.display = 'block';
+
+        loadLegacy61();
+    });
+
+    legacyButton.style.gridColumn = '1 / -1';
+    legacyButton.style.color = '#d4af37';
+    legacyButton.style.borderColor = '#d4af37';
+
+    for (const b of nav.querySelectorAll('button')) {
+        b.addEventListener('click', () => {
+            legacy.hidden = true;
+            legacy.style.display = 'none';
+
+            for (const section of
+                document.querySelectorAll('main > section')) {
+                if (section !== legacy) {
+                    section.style.removeProperty('display');
+                }
+            }
+        }, true);
+    }
+
+    nav.append(legacyButton);
+
+    const title = node('h2', '✦ LEGACY ✦');
+    title.style.textAlign = 'center';
+
+    const subtitle = node('p',
+        'The games end. Legends live forever.');
+    subtitle.style.textAlign = 'center';
+
+    const menu = node('div', undefined, 'legacyGrid61');
+    const body = node('div');
+
+    legacy.append(title, subtitle, menu, body);
+
+    let careers = [];
+    let champions = [];
+    let seasons = [];
+    let currentTab = 'champions';
+
+    async function fetch61(table) {
+        const {data, error} = await db.from(table).select('*');
+        if (error) throw error;
+        return data || [];
+    }
+
+    function table61(headers, rows) {
+        const wrap = node('div', undefined, 'legacyScroll61');
+        const table = node('table', undefined, 'legacyTable61');
+        const head = node('tr');
+
+        for (const h of headers) head.append(node('th', h));
+
+        const thead = node('thead');
+        thead.append(head);
+        table.append(thead);
+
+        const tbody = node('tbody');
+
+        for (const row of rows) {
+            const tr = node('tr');
+
+            for (const value of row) {
+                const td = node('td');
+
+                if (value instanceof Node) td.append(value);
+                else td.textContent = value ?? '—';
+
+                tr.append(td);
+            }
+
+            tbody.append(tr);
+        }
+
+        table.append(tbody);
+        wrap.append(table);
+        return wrap;
+    }
+
+    function hall61() {
+        body.replaceChildren(node('h2', 'Hall of Champions'));
+
+        for (const c of [...champions].sort(
+            (a,b) => a.season_order - b.season_order
+        )) {
+            const card = node('div', undefined, 'card');
+
+            card.append(
+                node('h2', '🏆 ' + c.display_name),
+                node('p', c.season_name),
+                node('p', c.arena_name || ''),
+                node('p', c.eliminations + ' eliminations')
+            );
+
+            body.append(card);
+        }
+    }
+
+    async function profile61(career) {
+        body.replaceChildren(
+            btn('‹ Career Leaderboard', career61),
+            node('h2', career.display_name)
+        );
+
+        body.append(
+            node('p', 'Championships: ' + career.championships),
+            node('p', 'Competitions: ' + career.competitions),
+            node('p', 'Eliminations: ' + career.total_eliminations),
+            node('p', 'Average placement: '
+                + career.average_placement),
+            node('p', 'Best placement: '
+                + career.best_placement),
+            node('p', 'Top-three finishes: '
+                + career.top_three_finishes),
+            node('p', 'Win percentage: '
+                + career.win_percentage + '%')
+        );
+
+        try {
+            const {data,error} = await db
+                .from('public_career_history')
+                .select('*')
+                .eq('career_id', career.id)
+                .order('season_order');
+
+            if (error) throw error;
+
+            body.append(
+                node('h3', 'Competition History'),
+                table61(
+                    ['Season','Character','Place','Kills'],
+                    data.map(r => [
+                        r.season_name,
+                        r.character_name,
+                        r.placement,
+                        r.eliminations
+                    ])
+                )
+            );
+        } catch (e) {
+            body.append(node('p', e.message));
+        }
+    }
+
+    function career61() {
+        body.replaceChildren(node('h2', 'Career Statistics'));
+
+        const search = node('input');
+        search.placeholder = 'Search tribute...';
+
+        const sort = node('select');
+
+        const options = [
+            ['championships','Championships'],
+            ['total_eliminations','Career Eliminations'],
+            ['average_placement','Average Placement'],
+            ['competitions','Appearances'],
+            ['win_percentage','Win Percentage'],
+            ['top_three_finishes','Top Three Finishes']
+        ];
+
+        for (const [value,label] of options) {
+            const option = node('option',label);
+            option.value = value;
+            sort.append(option);
+        }
+
+        const results = node('div');
+
+        function draw() {
+            const field = sort.value;
+
+            const list = careers.filter(c =>
+                c.display_name.toLowerCase().includes(
+                    search.value.toLowerCase()
+                )
+            ).sort((a,b) => {
+                const primary = field === 'average_placement'
+                    ? Number(a[field]) - Number(b[field])
+                    : Number(b[field]) - Number(a[field]);
+
+                return primary
+                    || b.championships - a.championships
+                    || b.total_eliminations - a.total_eliminations
+                    || a.average_placement - b.average_placement
+                    || a.display_name.localeCompare(b.display_name);
+            });
+
+            results.replaceChildren(table61(
+                ['#','Tribute','Wins','Kills','Games','Avg.'],
+                list.map((c,i) => [
+                    i + 1,
+                    btn(c.display_name, () => profile61(c)),
+                    c.championships,
+                    c.total_eliminations,
+                    c.competitions,
+                    c.average_placement
+                ])
+            ));
+        }
+
+        search.oninput = draw;
+        sort.onchange = draw;
+
+        body.append(search, sort, results);
+        draw();
+    }
+
+    async function openSeason61(season) {
+        body.replaceChildren(
+            btn('‹ Season Archives', archives61),
+            node('h2', season.season_name),
+            node('h3', season.arena_name || ''),
+            node('p', 'Champion: ' + season.champion),
+            node('p', 'Tributes: ' + season.total_tributes)
+        );
+
+        const content = node('div');
+        const buttons = node('div', undefined, 'legacyGrid61');
+
+        body.append(buttons, content);
+
+        async function stories() {
+            content.textContent = 'Loading stories...';
+
+            const {data,error} = await db
+                .from('public_legacy_episodes')
+                .select('*')
+                .eq('season_id', season.id)
+                .order('episode_number');
+
+            if (error) {
+                content.textContent = error.message;
+                return;
+            }
+
+            reader61(data || [], content,
+                'legacy-' + season.id);
+        }
+
+        async function standings() {
+            content.textContent = 'Loading standings...';
+
+            const {data,error} = await db
+                .from('public_career_history')
+                .select('*')
+                .eq('season_order', season.season_order)
+                .order('placement');
+
+            if (error) {
+                content.textContent = error.message;
+                return;
+            }
+
+            content.replaceChildren(table61(
+                ['Place','Tribute','Kills'],
+                data.map(r => [
+                    r.placement,
+                    r.character_name,
+                    r.eliminations
+                ])
+            ));
+        }
+
+        buttons.append(
+            btn('Read Stories', stories),
+            btn('Final Standings', standings)
+        );
+
+        stories();
+    }
+
+    function archives61() {
+        body.replaceChildren(node('h2', 'Season Archives'));
+
+        for (const season of [...seasons].sort(
+            (a,b) => b.season_order - a.season_order
+        )) {
+            const card = node('div', undefined, 'card');
+
+            card.append(
+                node('h3', season.season_name),
+                node('p', season.arena_name || ''),
+                node('p', season.total_tributes
+                    + ' tributes · Completed'),
+                btn('Explore Season ›',
+                    () => openSeason61(season))
+            );
+
+            body.append(card);
+        }
+    }
+
+    function records61() {
+        body.replaceChildren(node('h2', 'All-Time Records'));
+
+        const records = [
+            ['Most Championships','championships'],
+            ['Most Career Eliminations','total_eliminations'],
+            ['Most Competition Appearances','competitions'],
+            ['Most Top-Three Finishes','top_three_finishes'],
+            ['Most Kills in One Competition',
+                'best_season_eliminations']
+        ];
+
+        for (const [label,field] of records) {
+            const maximum = Math.max(0,
+                ...careers.map(c => Number(c[field])));
+
+            const holders = careers.filter(
+                c => Number(c[field]) === maximum
+            );
+
+            const card = node('div', undefined, 'card');
+
+            card.append(
+                node('h3',label),
+                node('h2',String(maximum)),
+                node('p',holders.map(
+                    c => c.display_name
+                ).join(' · '))
+            );
+
+            body.append(card);
+        }
+    }
+
+    const views = {
+        champions: hall61,
+        career: career61,
+        archive: archives61,
+        records: records61
+    };
+
+    for (const [key,label] of [
+        ['champions','🏆 Hall of Champions'],
+        ['career','Career Statistics'],
+        ['archive','Season Archives'],
+        ['records','All-Time Records']
+    ]) {
+        menu.append(btn(label, () => {
+            currentTab = key;
+            views[key]();
+        }));
+    }
+
+    async function loadLegacy61() {
+        body.textContent = 'Loading the Capitol archives...';
+
+        try {
+            [careers, champions, seasons] = await Promise.all([
+                fetch61('public_career_stats'),
+                fetch61('public_champions'),
+                fetch61('public_season_history')
+            ]);
+
+            views[currentTab]();
+
+        } catch (e) {
+            body.textContent = 'Archive error: ' + e.message;
+        }
+    }
+
+    // Current Arena episode reader
+
+    let arenaSignature = null;
+
+    async function arena61() {
+        const arena = document.getElementById('arena');
+        if (!arena) return;
+
+        const {data,error} = await db
+            .from('episodes')
+            .select('id,episode_number,title,content,published')
+            .eq('published', true)
+            .order('episode_number');
+
+        if (error) return;
+
+        const signature = JSON.stringify(data);
+
+        if (signature === arenaSignature
+            && document.getElementById('arenaReader61')) {
+            return;
+        }
+
+        const container = node('div');
+        container.id = 'arenaReader61';
+
+        arena.replaceChildren(
+            node('h2','ARENA BROADCAST'),
+            container
+        );
+
+        reader61(data || [], container, 'current-arena');
+        arenaSignature = signature;
+    }
+
+    const previousPublic61 = loadPublic;
+
+    loadPublic = async function() {
+        await previousPublic61();
+        await arena61();
+    };
+
+    arena61();
+
+})();
+</script>
+
 </html>
 
 
