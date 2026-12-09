@@ -1540,6 +1540,7 @@ const {data:episodes,error:episodeError}
 .order('episode_number');
 
 if(episodeError)return;
+if(document.getElementById('arenaReader61'))return;
 
 $('arena').replaceChildren(
 makeElement('h2','The arena')
