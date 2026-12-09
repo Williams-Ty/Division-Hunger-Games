@@ -3932,6 +3932,400 @@ loadPublic();
 })();
 </script>
 
+  
+<script>
+(() => {
+
+    const panel = document.createElement('div');
+    panel.id = 'careerManager62';
+    panel.className = 'card';
+    panel.hidden = true;
+
+    panel.innerHTML = `
+        <h2 style="color:#d4af37">
+            CAREER MANAGEMENT
+        </h2>
+
+        <p id="careerSeason62"></p>
+
+        <div style="display:grid;
+            grid-template-columns:repeat(3,1fr);
+            gap:8px;text-align:center">
+
+            <div class="card">
+                <h2 id="careerTotal62">0</h2>
+                <small>Profiles</small>
+            </div>
+
+            <div class="card">
+                <h2 id="careerLinked62">0</h2>
+                <small>Linked</small>
+            </div>
+
+            <div class="card">
+                <h2 id="careerUnmatched62">0</h2>
+                <small>Unmatched</small>
+            </div>
+
+        </div>
+
+        <input id="careerSearch62"
+            placeholder="Search characters...">
+
+        <select id="careerFilter62">
+            <option value="all">All Characters</option>
+            <option value="unmatched">Needs Review</option>
+            <option value="linked">Linked Characters</option>
+            <option value="duplicates">Duplicate Careers</option>
+        </select>
+
+        <button id="careerRefresh62">
+            Refresh Career Assignments
+        </button>
+
+        <p id="careerMessage62"></p>
+
+        <div id="careerList62"></div>
+    `;
+
+    const el = id => document.getElementById(id);
+
+    el('adminControls').prepend(panel);
+
+    let profiles = [];
+    let tributes = [];
+    let busy = false;
+    let requestVersion = 0;
+
+    function element(tag, text) {
+        const e = document.createElement(tag);
+        if (text !== undefined) e.textContent = text;
+        return e;
+    }
+
+    function button(text, action) {
+        const b = element('button', text);
+        b.type = 'button';
+        b.onclick = action;
+        return b;
+    }
+
+    function message(text, error = false) {
+        el('careerMessage62').textContent = text;
+        el('careerMessage62').style.color =
+            error ? '#ff7777' : '#d4af37';
+    }
+
+    function duplicate(t) {
+        return Boolean(t.career_id && tributes.some(
+            other => other.id !== t.id
+            && other.career_id === t.career_id
+            && other.approved
+        ));
+    }
+
+    function render() {
+
+        const search = el('careerSearch62')
+            .value.toLowerCase().trim();
+
+        const filter = el('careerFilter62').value;
+
+        const list = el('careerList62');
+        list.replaceChildren();
+
+        el('careerTotal62').textContent =
+            profiles.length;
+
+        el('careerLinked62').textContent =
+            tributes.filter(t => t.career_id).length;
+
+        el('careerUnmatched62').textContent =
+            tributes.filter(t => !t.career_id).length;
+
+        const visible = tributes.filter(t => {
+
+            const career = profiles.find(
+                p => p.id === t.career_id
+            );
+
+            const matches = (
+                t.name + ' ' + (career?.display_name || '')
+            ).toLowerCase().includes(search);
+
+            if (!matches) return false;
+
+            if (filter === 'unmatched')
+                return !t.career_id;
+
+            if (filter === 'linked')
+                return Boolean(t.career_id);
+
+            if (filter === 'duplicates')
+                return duplicate(t);
+
+            return true;
+        });
+
+        if (!visible.length) {
+            list.append(element('p',
+                'No matching characters.'));
+        }
+
+        for (const t of visible) {
+
+            const card = element('div');
+            card.className = 'card';
+
+            const career = profiles.find(
+                p => p.id === t.career_id
+            );
+
+            card.append(element('h3', t.name));
+
+            card.append(element('p',
+                t.approved ? 'Approved' : 'Pending Approval'
+            ));
+
+            const status = element('p',
+                career
+                    ? 'Career: ' + career.display_name
+                    : 'Needs Career Assignment'
+            );
+
+            status.style.color =
+                career ? '#d4af37' : '#ff7777';
+
+            card.append(status);
+
+            if (duplicate(t)) {
+                const warning = element('p',
+                    'Warning: Another approved character uses this career.'
+                );
+
+                warning.style.color = '#ff7777';
+                card.append(warning);
+            }
+
+            const details = element('details');
+
+            details.append(element('summary',
+                'Manage Career Assignment'
+            ));
+
+            const select = element('select');
+
+            const placeholder = element('option',
+                'Select existing career...'
+            );
+
+            placeholder.value = '';
+            select.append(placeholder);
+
+            for (const p of profiles) {
+
+                const option = element(
+                    'option', p.display_name
+                );
+
+                option.value = p.id;
+                select.append(option);
+            }
+
+            select.value = t.career_id || '';
+
+            const remember = element('input');
+            remember.type = 'checkbox';
+            remember.checked = true;
+
+            const rememberLabel = element('label');
+
+            rememberLabel.append(
+                remember,
+                document.createTextNode(
+                    ' Remember this character name'
+                )
+            );
+
+            const newName = element('input');
+            newName.placeholder = 'New career profile name';
+            newName.maxLength = 40;
+            newName.value = t.career_id ? '' : t.name;
+
+            async function assign(createNew) {
+
+                if (busy) return;
+
+                if (!createNew && !select.value) {
+                    message('Select a career profile.', true);
+                    return;
+                }
+
+                if (createNew && !newName.value.trim()) {
+                    message('Enter a career name.', true);
+                    return;
+                }
+
+                const target = createNew
+                    ? newName.value.trim()
+                    : select.selectedOptions[0].textContent;
+
+                if (!confirm(
+                    'Link ' + t.name + ' to ' + target + '?'
+                )) return;
+
+                busy = true;
+
+                try {
+
+                    const {error} = await db.rpc(
+                        'assign_tribute_career',
+                        {
+                            p_tribute_id: t.id,
+                            p_career_id: createNew
+                                ? null : select.value,
+                            p_new_name: createNew
+                                ? newName.value.trim() : null,
+                            p_save_alias: remember.checked
+                        }
+                    );
+
+                    if (error) throw error;
+
+                    message(
+                        t.name + ' successfully linked to '
+                        + target
+                    );
+
+                    await refresh();
+
+                } catch (e) {
+                    message(e.message, true);
+                } finally {
+                    busy = false;
+                }
+            }
+
+            details.append(
+                select,
+                rememberLabel,
+                button('Link Existing Career',
+                    () => assign(false)),
+                element('hr'),
+                newName,
+                button('Create New Career',
+                    () => assign(true))
+            );
+
+            card.append(details);
+            list.append(card);
+        }
+    }
+
+    async function refresh() {
+
+        const version = ++requestVersion;
+
+        try {
+
+            const {data: authorized, error: authError}
+                = await db.rpc('is_moderator');
+
+            if (version !== requestVersion) return;
+
+            if (authError || !authorized) {
+                panel.hidden = true;
+                return;
+            }
+
+            panel.hidden = false;
+
+            const [p,t,g] = await Promise.all([
+
+                db.from('career_profiles')
+                    .select('id,display_name')
+                    .order('display_name'),
+
+                db.from('tributes')
+                    .select('id,name,career_id,approved')
+                    .order('name'),
+
+                db.from('game_settings')
+                    .select('active_season_id')
+                    .eq('id',1)
+                    .single()
+            ]);
+
+            if (version !== requestVersion) return;
+
+            if (p.error) throw p.error;
+            if (t.error) throw t.error;
+            if (g.error) throw g.error;
+
+            profiles = p.data || [];
+            tributes = t.data || [];
+
+            if (g.data.active_season_id) {
+
+                const {data:s,error} = await db
+                    .from('seasons')
+                    .select('season_name,arena_name')
+                    .eq('id',g.data.active_season_id)
+                    .single();
+
+                if (version !== requestVersion) return;
+                if (error) throw error;
+
+                el('careerSeason62').textContent =
+                    s.season_name
+                    + (s.arena_name
+                        ? ' — ' + s.arena_name : '');
+            } else {
+                el('careerSeason62').textContent =
+                    'No active season assigned';
+            }
+
+            render();
+
+        } catch (e) {
+            if (version === requestVersion)
+                message(e.message, true);
+        }
+    }
+
+    el('careerSearch62').oninput = render;
+    el('careerFilter62').onchange = render;
+    el('careerRefresh62').onclick = refresh;
+
+    const previousLoadAdmin62 = loadAdmin;
+
+    loadAdmin = async function() {
+        await previousLoadAdmin62();
+        await refresh();
+    };
+
+    el('refreshAdmin').onclick = loadAdmin;
+
+    db.auth.onAuthStateChange(event => {
+
+        if (event === 'SIGNED_OUT') {
+
+            requestVersion++;
+            profiles = [];
+            tributes = [];
+
+            panel.hidden = true;
+            el('careerList62').replaceChildren();
+            el('careerMessage62').textContent = '';
+            el('careerSearch62').value = '';
+        }
+    });
+
+    refresh();
+
+})();
+</script>
+
 </html>
 
 
