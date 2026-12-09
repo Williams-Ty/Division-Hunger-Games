@@ -2730,6 +2730,406 @@ loadPublic();
 </script>
 
   
+<script>
+(() => {
+    const archive = document.createElement('div');
+    archive.id = 'legacyManager60';
+    archive.className = 'card';
+    archive.hidden = true;
+
+    archive.innerHTML = `
+        <h2 style="color:#d4af37">
+            LEGACY ARCHIVE MANAGER
+        </h2>
+
+        <p>Preserve stories from previous competitions.</p>
+
+        <label>Competition</label>
+        <select id="legacySeason60"></select>
+
+        <label>Episode Number</label>
+        <input id="legacyNumber60"
+            type="number" min="1" value="1">
+
+        <label>Episode Title</label>
+        <input id="legacyTitle60"
+            type="text" placeholder="Original episode title">
+
+        <label>Original Story</label>
+        <textarea id="legacyStory60"
+            rows="12"
+            placeholder="Paste the complete original episode here">
+        </textarea>
+
+        <p id="legacyCount60">0 words</p>
+
+        <label>Video URL (optional)</label>
+        <input id="legacyVideo60" type="url">
+
+        <label>Thumbnail URL (optional)</label>
+        <input id="legacyThumb60" type="url">
+
+        <button id="legacyDraft60">Save Draft</button>
+        <button id="legacyPublish60">Save & Publish</button>
+        <button id="legacyClear60">Clear Form</button>
+
+        <p id="legacyMessage60"></p>
+
+        <hr>
+
+        <h3>Archived Episodes</h3>
+        <button id="legacyRefresh60">Refresh Archive</button>
+        <div id="legacyList60"></div>
+    `;
+
+    const controls = document.getElementById('adminControls');
+
+    if (!controls) return;
+
+    controls.appendChild(archive);
+
+    const el = id => document.getElementById(id);
+
+    let editingId = null;
+
+    function message60(text, error = false) {
+        el('legacyMessage60').textContent = text;
+        el('legacyMessage60').style.color =
+            error ? '#ff7777' : '#d4af37';
+    }
+
+    function count60() {
+        const story = el('legacyStory60').value.trim();
+
+        el('legacyCount60').textContent =
+            (story ? story.split(/\s+/).length : 0)
+            + ' words';
+    }
+
+    el('legacyStory60').value = '';
+    el('legacyStory60').oninput = count60;
+
+    function clear60() {
+        editingId = null;
+        el('legacyNumber60').value = 1;
+        el('legacyTitle60').value = '';
+        el('legacyStory60').value = '';
+        el('legacyVideo60').value = '';
+        el('legacyThumb60').value = '';
+        count60();
+        message60('');
+    }
+
+    async function authorized60() {
+        const {data, error} =
+            await db.rpc('is_moderator');
+
+        return !error && data === true;
+    }
+
+    async function seasons60() {
+        if (!await authorized60()) {
+            archive.hidden = true;
+            return;
+        }
+
+        archive.hidden = false;
+
+        const {data, error} = await db
+            .from('seasons')
+            .select('id,season_name,season_order')
+            .eq('completed', true)
+            .order('season_order');
+
+        if (error) {
+            message60(error.message, true);
+            return;
+        }
+
+        const select = el('legacySeason60');
+        const previous = select.value;
+        select.replaceChildren();
+
+        for (const season of data || []) {
+            const option = document.createElement('option');
+            option.value = season.id;
+            option.textContent = season.season_name;
+            select.appendChild(option);
+        }
+
+        if ([...select.options].some(
+            o => o.value === previous
+        )) {
+            select.value = previous;
+        }
+
+        await list60();
+    }
+
+    async function list60() {
+        if (!await authorized60()) return;
+
+        const container = el('legacyList60');
+        container.replaceChildren();
+
+        const season = el('legacySeason60').value;
+
+        if (!season) return;
+
+        const {data, error} = await db
+            .from('season_episodes')
+            .select('*')
+            .eq('season_id', season)
+            .order('episode_number');
+
+        if (error) {
+            message60(error.message, true);
+            return;
+        }
+
+        if (!data.length) {
+            container.textContent =
+                'No episodes archived for this competition.';
+            return;
+        }
+
+        for (const episode of data) {
+            const card = document.createElement('div');
+            card.className = 'card';
+
+            const title = document.createElement('h3');
+            title.textContent =
+                'Episode ' + episode.episode_number
+                + ' — ' + episode.title;
+
+            const status = document.createElement('p');
+            status.textContent = episode.published
+                ? 'PUBLISHED'
+                : 'PRIVATE DRAFT';
+
+            status.style.color = episode.published
+                ? '#72c98a'
+                : '#d4af37';
+
+            card.append(title, status);
+
+            const edit = document.createElement('button');
+            edit.textContent = 'Edit Story';
+
+            edit.onclick = () => {
+                editingId = episode.id;
+
+                el('legacySeason60').value =
+                    episode.season_id;
+
+                el('legacyNumber60').value =
+                    episode.episode_number;
+
+                el('legacyTitle60').value =
+                    episode.title;
+
+                el('legacyStory60').value =
+                    episode.content || '';
+
+                el('legacyVideo60').value =
+                    episode.video_url || '';
+
+                el('legacyThumb60').value =
+                    episode.thumbnail_url || '';
+
+                count60();
+
+                archive.scrollIntoView({
+                    behavior: 'smooth'
+                });
+            };
+
+            const publish = document.createElement('button');
+
+            publish.textContent = episode.published
+                ? 'Unpublish'
+                : 'Publish';
+
+            publish.onclick = async () => {
+                if (!await authorized60()) return;
+
+                if (!confirm(
+                    episode.published
+                        ? 'Hide this archived episode?'
+                        : 'Publish this archived episode?'
+                )) return;
+
+                const {error} = await db
+                    .from('season_episodes')
+                    .update({
+                        published: !episode.published
+                    })
+                    .eq('id', episode.id);
+
+                if (error) {
+                    message60(error.message, true);
+                    return;
+                }
+
+                await list60();
+            };
+
+            const remove = document.createElement('button');
+            remove.textContent = 'Delete';
+
+            remove.onclick = async () => {
+                if (!await authorized60()) return;
+
+                if (!confirm(
+                    'Permanently delete this archived story?'
+                )) return;
+
+                const {error} = await db
+                    .from('season_episodes')
+                    .delete()
+                    .eq('id', episode.id);
+
+                if (error) {
+                    message60(error.message, true);
+                    return;
+                }
+
+                if (editingId === episode.id) clear60();
+
+                await list60();
+            };
+
+            card.append(edit, publish, remove);
+            container.appendChild(card);
+        }
+    }
+
+    let saving60 = false;
+
+    async function save60(published) {
+        if (saving60) return;
+
+        saving60 = true;
+
+        el('legacyDraft60').disabled = true;
+        el('legacyPublish60').disabled = true;
+
+        try {
+            if (!await authorized60()) {
+                message60('Moderator access required.', true);
+                return;
+            }
+
+            const season = el('legacySeason60').value;
+            const number = Number(el('legacyNumber60').value);
+            const title = el('legacyTitle60').value.trim();
+            const story = el('legacyStory60').value;
+
+            if (!season || !Number.isInteger(number)
+                || number < 1 || !title || !story.trim()) {
+                message60(
+                    'Complete all required fields.',
+                    true
+                );
+                return;
+            }
+
+            if (published && !confirm(
+                'Publish this story to the Legacy archive?'
+            )) return;
+
+            const payload = {
+                season_id: season,
+                episode_number: number,
+                title: title,
+                content: story,
+                video_url:
+                    el('legacyVideo60').value.trim() || null,
+                thumbnail_url:
+                    el('legacyThumb60').value.trim() || null,
+                published: published
+            };
+
+            let result;
+
+            if (editingId) {
+                result = await db
+                    .from('season_episodes')
+                    .update(payload)
+                    .eq('id', editingId)
+                    .select('id')
+                    .single();
+            } else {
+                result = await db
+                    .from('season_episodes')
+                    .insert(payload)
+                    .select('id')
+                    .single();
+            }
+
+            if (result.error) {
+                message60(
+                    result.error.code === '23505'
+                    ? 'Episode already exists. Use Edit Story.'
+                    : result.error.message,
+                    true
+                );
+                return;
+            }
+
+            clear60();
+
+            message60(
+                published
+                    ? 'Episode saved and published!'
+                    : 'Episode saved as a private draft!'
+            );
+
+            await list60();
+
+        } catch (error) {
+            message60(error.message, true);
+        } finally {
+            saving60 = false;
+            el('legacyDraft60').disabled = false;
+            el('legacyPublish60').disabled = false;
+        }
+    }
+
+    el('legacyDraft60').onclick = () => save60(false);
+    el('legacyPublish60').onclick = () => save60(true);
+    el('legacyClear60').onclick = clear60;
+    el('legacyRefresh60').onclick = seasons60;
+
+    el('legacySeason60').onchange = () => {
+        clear60();
+        list60();
+    };
+
+    const previousLoadAdmin60 = loadAdmin;
+
+    loadAdmin = async function() {
+        await previousLoadAdmin60();
+        await seasons60();
+    };
+
+    el('refreshAdmin').onclick = loadAdmin;
+
+    db.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_OUT') {
+            archive.hidden = true;
+            clear60();
+            el('legacyList60').replaceChildren();
+            el('legacySeason60').replaceChildren();
+        }
+    });
+
+    seasons60();
+
+})();
+</script>
+
 </html>
+
 
 
