@@ -3419,7 +3419,10 @@ loadPublic();
 
             allPages = pages61(episode.content);
 
-            page = 0
+            page = Math.max(0, Math.min(
+    allPages.length - 1,
+    Number(getLocal(key(), '0')) || 0
+));
 
             fullStory = false;
 
